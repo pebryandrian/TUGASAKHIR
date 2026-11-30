@@ -162,6 +162,79 @@ export async function listProfiles(): Promise<Profile[]> {
   }))
 }
 
+// Anggota tim yang relevan untuk bagian "My Member" di Home.
+//
+// Sebelumnya bagian ini memakai listProfiles(), sehingga SEMUA akun yang pernah
+// mendaftar ikut tampil — termasuk akun uji coba dan akun yang sudah tidak
+// tergabung di project mana pun. Sekarang daftar dibatasi pada orang yang
+// benar-benar terlibat: pengguna sendiri, pemilik project, dan anggota pada
+// project yang terlihat olehnya (opsional dibatasi ke satu workspace).
+export async function listTeamProfiles(workspaceId?: string | null): Promise<Profile[]> {
+  const db = supabase()
+  const {
+    data: { user },
+  } = await db.auth.getUser()
+  if (!user) return []
+
+  const [owned, mine] = await Promise.all([
+    db.from('projects').select('id, owner_id, workspace_id').eq('owner_id', user.id),
+    db.from('project_members').select('project_id').eq('user_id', user.id),
+  ])
+
+  const projectIds = new Set<string>()
+  const ownerIds = new Set<string>([user.id])
+  for (const row of (owned.data ?? []) as {
+    id: string
+    owner_id: string | null
+    workspace_id: string | null
+  }[]) {
+    if (workspaceId && row.workspace_id !== workspaceId) continue
+    projectIds.add(row.id)
+    if (row.owner_id) ownerIds.add(row.owner_id)
+  }
+  for (const row of (mine.data ?? []) as { project_id: string }[]) {
+    projectIds.add(row.project_id)
+  }
+
+  // Saat workspace dipilih, project yang diikuti juga disaring.
+  if (workspaceId && projectIds.size) {
+    const { data: rows } = await db
+      .from('projects')
+      .select('id, owner_id, workspace_id')
+      .in('id', [...projectIds])
+    for (const row of (rows ?? []) as {
+      id: string
+      owner_id: string | null
+      workspace_id: string | null
+    }[]) {
+      if (row.workspace_id !== workspaceId) projectIds.delete(row.id)
+      else if (row.owner_id) ownerIds.add(row.owner_id)
+    }
+  }
+
+  const ids = new Set<string>(ownerIds)
+  if (projectIds.size) {
+    const { data: members, error } = await db
+      .from('project_members')
+      .select('user_id')
+      .in('project_id', [...projectIds])
+    if (error) throw error
+    for (const row of (members ?? []) as { user_id: string }[]) ids.add(row.user_id)
+  }
+
+  const { data, error } = await db
+    .from('profiles')
+    .select('id, name, email, role, avatar_url')
+    .in('id', [...ids])
+    .order('name')
+  if (error) throw error
+
+  return ((data ?? []) as Profile[]).map((p) => ({
+    ...p,
+    role: p.role === 'project_manager' ? 'project_manager' : 'member',
+  }))
+}
+
 export async function changePassword(password: string) {
   const { error } = await supabase().auth.updateUser({ password })
   if (error) throw error
@@ -1246,26 +1319,82 @@ async function managedProjectIds(workspaceId?: string | null): Promise<Set<strin
   return all
 }
 
-// Peran anggota pada project yang dikelola PM ini. Dipakai "My Member" supaya
-// yang tampil adalah peran yang benar-benar berlaku, bukan label kosong.
+// Peran anggota pada project yang TERLIHAT oleh pengguna (bukan hanya yang
+// dikelola), dipakai "My Member" supaya peran dan jumlah project yang tampil
+// benar untuk Project Manager maupun Member.
+//
+// Pemilik project selalu dihitung Project Manager walaupun tidak punya baris di
+// `project_members`, dan jumlah project dihitung sekali per orang.
 export async function listTeamRoles(
   workspaceId?: string | null,
 ): Promise<Record<string, TeamRoleInfo>> {
   const db = supabase()
-  const projectIds = await managedProjectIds(workspaceId)
-  if (projectIds.size === 0) return {}
+  const {
+    data: { user },
+  } = await db.auth.getUser()
+  if (!user) return {}
+
+  const [owned, mine] = await Promise.all([
+    db.from('projects').select('id, owner_id, workspace_id').eq('owner_id', user.id),
+    db.from('project_members').select('project_id').eq('user_id', user.id),
+  ])
+
+  const visible = new Map<string, string | null>() // projectId -> ownerId
+  for (const row of (owned.data ?? []) as {
+    id: string
+    owner_id: string | null
+    workspace_id: string | null
+  }[]) {
+    if (workspaceId && row.workspace_id !== workspaceId) continue
+    visible.set(row.id, row.owner_id)
+  }
+
+  const joinedIds = ((mine.data ?? []) as { project_id: string }[]).map((r) => r.project_id)
+  if (joinedIds.length) {
+    const { data: rows } = await db
+      .from('projects')
+      .select('id, owner_id, workspace_id')
+      .in('id', joinedIds)
+    for (const row of (rows ?? []) as {
+      id: string
+      owner_id: string | null
+      workspace_id: string | null
+    }[]) {
+      if (workspaceId && row.workspace_id !== workspaceId) continue
+      visible.set(row.id, row.owner_id)
+    }
+  }
+  if (visible.size === 0) return {}
+
+  const info: Record<string, TeamRoleInfo> = {}
+  const counted = new Map<string, Set<string>>() // userId -> projectId yang sudah dihitung
+  const touch = (userId: string, projectId: string) => {
+    const set = counted.get(userId) ?? new Set<string>()
+    set.add(projectId)
+    counted.set(userId, set)
+    return (info[userId] ??= { role: 'member', projects: 0 })
+  }
+
+  // Pemilik project = Project Manager.
+  for (const [projectId, ownerId] of visible) {
+    if (!ownerId) continue
+    const entry = touch(ownerId, projectId)
+    entry.role = 'project_manager'
+  }
 
   const { data, error } = await db
     .from('project_members')
     .select('user_id, project_id, role')
-    .in('project_id', [...projectIds])
+    .in('project_id', [...visible.keys()])
   if (error) throw error
 
-  const info: Record<string, TeamRoleInfo> = {}
-  for (const row of (data ?? []) as { user_id: string; role: string }[]) {
-    const entry = (info[row.user_id] ??= { role: 'member', projects: 0 })
-    entry.projects += 1
+  for (const row of (data ?? []) as { user_id: string; project_id: string; role: string }[]) {
+    const entry = touch(row.user_id, row.project_id)
     if (row.role === 'project_manager') entry.role = 'project_manager'
+  }
+
+  for (const [userId, projects] of counted) {
+    info[userId].projects = projects.size
   }
   return info
 }
