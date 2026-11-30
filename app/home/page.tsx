@@ -29,6 +29,9 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRight,
+  FolderKanban,
+  ShieldCheck,
+  User,
 } from 'lucide-react'
 import { WorkspaceSelector } from '@/components/workspace-selector'
 import { NotificationPanel } from '@/components/notification-panel'
@@ -50,7 +53,7 @@ import {
   listProjectRoles,
   listProjectTaskStats,
   listProjects,
-  listProfiles,
+  listTeamProfiles,
   listProjectMemberChips,
   listTeamRoles,
   setProjectFavorite,
@@ -365,7 +368,7 @@ export default function DashboardPage() {
       const [rows, people, taskStats, favs, manager, tasks, invites, roles, teamRoles, chips, creator] =
         await Promise.all([
           listProjects(activeWorkspace?.id),
-          listProfiles().catch(() => [] as Profile[]),
+          listTeamProfiles(activeWorkspace?.id).catch(() => [] as Profile[]),
           listProjectTaskStats().catch(() => ({})),
           listFavoriteProjects().catch(() => []),
           hasManagerRole().catch(() => true),
@@ -818,19 +821,48 @@ export default function DashboardPage() {
   // Bagian "My Member" pada Home. F-02 dan UC-05 menyebut bagian ini tampil untuk
   // Project Manager maupun Member; bedanya Member hanya dapat melihat, sedangkan
   // pengaturan peran (UC-02) hanya untuk Project Manager.
-  const renderMyMember = (readOnly: boolean) => (
-    <section
-      ref={readOnly ? undefined : membersSectionRef}
-      className="border border-neutral-800/80 rounded-2xl bg-[#141517] p-5 sm:p-6 lg:p-7 shadow-sm"
-    >
-      <div className="mb-4">
-        <h2 className="text-lg font-bold text-white tracking-tight mb-1">My Member</h2>
-        <p className="text-xs text-neutral-500 mb-4">
-          {readOnly
-            ? 'Daftar anggota tim beserta perannya pada proyek. Peran hanya dapat diubah oleh Project Manager.'
-            : 'Semua pengguna yang mendaftar otomatis masuk daftar ini dengan peran Member. Peran hanya dapat diubah oleh Project Manager.'}
-        </p>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3">
+  const renderMyMember = (readOnly: boolean) => {
+    // Ringkasan dihitung dari peran yang benar-benar berlaku pada project,
+    // bukan dari label default di tabel profiles.
+    const roleOf = (p: Profile): TeamRole => teamRoles[p.id]?.role ?? p.role
+    const managerCount = profiles.filter((p) => roleOf(p) === 'project_manager').length
+    const memberCount = profiles.length - managerCount
+    const projectCountFor = (id: string) => teamRoles[id]?.projects ?? 0
+
+    return (
+      <section
+        ref={readOnly ? undefined : membersSectionRef}
+        className="border border-neutral-800/80 rounded-2xl bg-[#141517] p-5 sm:p-6 lg:p-7 shadow-sm"
+      >
+        {/* Judul + ringkasan peran */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold text-white tracking-tight">My Member</h2>
+              <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] font-semibold text-neutral-300">
+                {profiles.length}
+              </span>
+            </div>
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-neutral-500">
+              {readOnly
+                ? 'Anggota tim pada proyek yang Anda ikuti. Peran hanya dapat diubah oleh Project Manager.'
+                : 'Anggota tim pada proyek yang Anda kelola. Peran hanya dapat diubah oleh Project Manager.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-300">
+              <ShieldCheck size={12} />
+              {managerCount} Project Manager
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-700/70 bg-neutral-800/50 px-2.5 py-1 text-[11px] font-medium text-neutral-300">
+              <Users size={12} />
+              {memberCount} Member
+            </span>
+          </div>
+        </div>
+
+        {/* Pencarian + urutan */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
           <div className="relative flex-1 max-w-md">
             <Search
               size={16}
@@ -882,73 +914,85 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
-      </div>
 
-      {!readOnly && teamError && (
-        <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          <AlertCircle size={16} className="mt-0.5 shrink-0" />
-          <span>{teamError}</span>
-        </div>
-      )}
-      {!readOnly && teamNotice && (
-        <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
-          <Check size={16} className="mt-0.5 shrink-0" />
-          <span>{teamNotice}</span>
-        </div>
-      )}
+        {!readOnly && teamError && (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+            <span>{teamError}</span>
+          </div>
+        )}
+        {!readOnly && teamNotice && (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+            <Check size={16} className="mt-0.5 shrink-0" />
+            <span>{teamNotice}</span>
+          </div>
+        )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-neutral-800/80 text-xs text-neutral-400 font-medium">
-              <th className="pb-3 font-normal">Member Name</th>
-              <th className={`pb-3 text-right font-normal ${readOnly ? '' : 'w-52'}`}>Role</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-800/60">
+        {/* Daftar anggota */}
+        <div className="overflow-hidden rounded-xl border border-neutral-800/70">
+          <div className="hidden sm:flex items-center gap-3 border-b border-neutral-800/70 bg-[#17181b] px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-neutral-500">
+            <span className="flex-1">Member</span>
+            <span className="w-28">Project</span>
+            <span className={`text-right ${readOnly ? 'w-36' : 'w-44'}`}>Role</span>
+          </div>
+
+          <ul className="divide-y divide-neutral-800/60">
             {filteredMembers.map((member) => {
               const isSelf = member.id === profile?.id
               const busy = roleBusyId === member.id
-              const info = teamRoles[member.id]
-              const effectiveRole: TeamRole = info?.role ?? member.role
+              const effectiveRole: TeamRole = teamRoles[member.id]?.role ?? member.role
+              const isManagerRow = effectiveRole === 'project_manager'
+              const projectCount = projectCountFor(member.id)
               return (
-                <tr key={member.id} className="group hover:bg-neutral-800/30 transition-colors">
-                  <td className="py-3.5 pr-4">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={member.name} src={member.avatar_url} size={36} />
-                      <div>
-                        <p className="text-sm font-medium text-white group-hover:text-blue-400 transition">
-                          {member.name}
-                          {isSelf && (
-                            <span className="ml-2 rounded bg-neutral-700/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-300">
-                              Anda
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-xs text-neutral-400">{member.email}</p>
-                      </div>
+                <li
+                  key={member.id}
+                  className="group flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-neutral-800/25 sm:flex-row sm:items-center"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Avatar name={member.name} src={member.avatar_url} size={38} />
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 text-sm font-medium text-white">
+                        <span className="truncate">{member.name}</span>
+                        {isSelf && (
+                          <span className="shrink-0 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-300">
+                            Anda
+                          </span>
+                        )}
+                      </p>
+                      <p className="truncate text-xs text-neutral-500">{member.email}</p>
                     </div>
-                  </td>
-                  <td className="py-3.5 pl-4 text-right whitespace-nowrap">
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <span className="inline-flex w-28 items-center gap-1.5 text-xs text-neutral-400">
+                      <FolderKanban size={13} className="shrink-0 text-neutral-500" />
+                      {projectCount > 0 ? `${projectCount} project` : 'Belum ada'}
+                    </span>
+
                     {readOnly || isSelf ? (
                       <span
-                        className="inline-flex items-center gap-1 rounded-lg border border-neutral-700/70 bg-neutral-800/50 px-2.5 py-1 text-xs text-neutral-400"
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                          isManagerRow
+                            ? 'border-violet-500/35 bg-violet-500/10 text-violet-300'
+                            : 'border-neutral-700/70 bg-neutral-800/50 text-neutral-300'
+                        } ${readOnly ? '' : 'sm:w-44 justify-center'}`}
                         title={
                           readOnly
                             ? 'Peran hanya dapat diubah oleh Project Manager'
                             : 'Peran Anda sendiri tidak dapat diubah dari sini'
                         }
                       >
-                        {effectiveRole === 'project_manager' ? 'Project Manager' : 'Member'}
+                        {isManagerRow ? <ShieldCheck size={12} /> : <User size={12} />}
+                        {isManagerRow ? 'Project Manager' : 'Member'}
                       </span>
                     ) : (
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-2 sm:w-44 sm:justify-end">
                         {busy && <Loader2 size={13} className="animate-spin text-blue-400" />}
                         <select
                           value={effectiveRole}
                           disabled={busy}
                           onChange={(e) => handleTeamRoleChange(member, e.target.value as TeamRole)}
-                          className="h-9 pl-2.5 pr-8 bg-[#1b1c20] border border-neutral-700 rounded-lg text-xs text-neutral-200 outline-none focus:border-blue-500 transition cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                          className="h-9 w-full max-w-[11rem] pl-2.5 pr-8 bg-[#1b1c20] border border-neutral-700 rounded-lg text-xs text-neutral-200 outline-none focus:border-blue-500 transition cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                           aria-label={`Peran ${member.name}`}
                         >
                           <option value="member">Member</option>
@@ -956,24 +1000,23 @@ export default function DashboardPage() {
                         </select>
                       </div>
                     )}
-                  </td>
-                </tr>
+                  </div>
+                </li>
               )
             })}
-            {!loading && filteredMembers.length === 0 && (
-              <tr>
-                <td colSpan={2} className="py-8 text-center text-sm text-neutral-500">
-                  {profiles.length === 0
-                    ? 'Belum ada anggota yang bisa ditampilkan.'
-                    : `No members found matching "${searchMember}"`}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )
+          </ul>
+
+          {!loading && filteredMembers.length === 0 && (
+            <div className="px-4 py-10 text-center text-sm text-neutral-500">
+              {profiles.length === 0
+                ? 'Belum ada anggota tim pada proyek Anda. Undang anggota lewat halaman Anggota Proyek.'
+                : `Tidak ada anggota yang cocok dengan "${searchMember}".`}
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden w-full bg-[#141517] text-white flex flex-col font-sans selection:bg-blue-600 selection:text-white">
