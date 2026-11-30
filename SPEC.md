@@ -153,6 +153,21 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **5 project contoh untuk setiap scope**. Sebelumnya hanya scope Font yang
+  berisi banyak contoh; keempat scope lain baru punya satu project, sehingga kartu di Home terlihat
+  kosong. Sekarang `demoProjects` berisi **30 project**:
+  *Client* — Aqua, **Kopibara**, **Ranum**, **Tamagogo**, **Vale**;
+  *Marketplace* — Glowup, **Bibim Bop**, **Rumah Herbal**, **Senja Keramik**, **Aurora Living**;
+  *Mockup* — Nusantara, **Kopi Kenari**, **Lumiere**, **Selaras**, **Tumbler Kaca**;
+  *Studio Project* — Arunika, **Cakrawala**, **Pijar Studio**, **Kira Kira**, **Bayu Studio**;
+  *Font* — 10 project (tidak diubah). Nama klien diambil dari daftar klien studio agar terasa nyata.
+  Setiap project memakai pola grup yang sama (Riset & Konsep, Desain & Produksi, Review & Serah
+  Terima) dengan 4–7 tugas berisi deskripsi, status, prioritas, tenggat, dan subtask; sebagian tugas
+  ditugaskan ke akun Member agar POV Member tetap berisi.
+  Verifikasi: `tsc --noEmit` bersih; setelah **Muat contoh** kartu scope menampilkan **5 / 10 / 5 / 5
+  / 5 card**, dan board Kopibara, Bibim Bop, Lumiere, serta Cakrawala terbuka normal dengan grup dan
+  tugas lengkap.
+
 - **2026-11-25** – **9 contoh project typeface di scope Font**. Mengikuti katalog font acuan
   (inviline.co), scope Font kini berisi 10 contoh project: Grotesk (sudah ada) ditambah *Come the
   Hour*, *Bright Charms*, *Dawn Style*, *Sugar Zesty*, *Gather Friends*, *Voyage Haven*, *Coast
@@ -622,8 +637,10 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 - **2026-11-13** – Template contoh project. Sumber data tunggal `lib/project-template.json`:
   (a) `template` generik (3 grup + 8 tugas + subtask + komentar + 6 blok Doc) dipakai saat
   project baru dibuat lewat `createProject(..., { template: true })`; (b) `demoProjects` berisi
-  14 project siap pakai: 5 project inti (Client/Aqua, Font/Grotesk, Marketplace/Glowup, Studio
-  Project/Arunika, Mockup/Nusantara) ditambah **9 contoh typeface di scope Font** (Come the Hour,
+  30 project siap pakai: **5 project di setiap scope** — Client (Aqua, Kopibara, Ranum, Tamagogo,
+  Vale), Marketplace (Glowup, Bibim Bop, Rumah Herbal, Senja Keramik, Aurora Living), Mockup
+  (Nusantara, Kopi Kenari, Lumiere, Selaras, Tumbler Kaca), Studio Project (Arunika, Cakrawala,
+  Pijar Studio, Kira Kira, Bayu Studio), dan Font (Grotesk + 9 typeface katalog: Come the Hour,
   Bright Charms, Dawn Style, Sugar Zesty, Gather Friends, Voyage Haven, Coast Royale, Muffin Crush,
   Felty Drops) yang dimuat lewat tombol **Muat contoh** di Home — dijalankan dari browser sebagai
   user yang login sehingga tetap tunduk pada RLS. Tanggal tugas memakai offset hari dari hari ini,
