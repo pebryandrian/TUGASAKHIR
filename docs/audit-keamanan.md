@@ -69,6 +69,7 @@ Hasil pemeriksaan langsung ke database (1 Des 2026):
 |---|---|---|
 | `20261201000000_security_hardening` | **ADA** ✅ | — |
 | `20261202000000_workspace_read_for_members` | **BELUM** | nama workspace tidak terbaca Member |
+| `20261203000000_invitation_project_name` | **BELUM** | kartu undangan berbunyi "… ke project Project" |
 | `20261113000000_subtask_meta` | **BELUM** | meta subtask (assignee/status/tenggat) tidak tersimpan |
 | `20261123000000_project_invitations` | **BELUM** | alur undangan tidak aktif; anggota langsung ditambahkan |
 | `20261114000003_workspace_members_role` | **BELUM** | kolom peran anggota workspace tidak ada |
@@ -78,7 +79,9 @@ Hasil pemeriksaan langsung ke database (1 Des 2026):
 | `20261128000000_project_archive` | ADA | — |
 
 Urutan yang disarankan: **workspace_read_for_members**, lalu **subtask_meta**,
-lalu **project_invitations**, lalu **workspace_members_role**.
+lalu **project_invitations**, lalu **workspace_members_role**. Migrasi
+`invitation_project_name` boleh dijalankan kapan saja setelah
+`project_invitations`.
 
 ---
 

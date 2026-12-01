@@ -153,6 +153,27 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **Empat tab notifikasi diperiksa dan diperbaiki.** Hasil audit: keempat tab
+  memang merender, tetapi tiga di antaranya tidak berfungsi sesuai namanya.
+  1. **All Notification** menampilkan komentar pengguna itu sendiri — saat login sebagai PM,
+     keempat notifikasi adalah tulisan PM sendiri. `listNotifications()` kini membuang baris dengan
+     `author_id` = pengguna yang login.
+  2. **I got a mention** praktis selalu kosong: satu-satunya tombol @ ada di toolbar editor dokumen
+     dan menyisipkan teks ke `docBlocks` (tabel `docs`), sedangkan notifikasi dibaca dari tabel
+     `comments`. Ditambahkan tombol @ pada kolom komentar yang menyisipkan `@Nama` di posisi kursor;
+     filter Mention kini mencocokkan nama lengkap **dan** nama depan, tidak peka huruf besar/kecil.
+  3. **Undangan** berbunyi "… ke project **Project**" karena policy SELECT `projects` hanya untuk
+     anggota aktif, sehingga embed `projects(name, scope)` bernilai null bagi yang masih `invited`.
+     Migrasi `20261203000000_invitation_project_name.sql` menambah RPC security-definer yang hanya
+     mengembalikan nama + scope undangan milik pemanggil (policy `projects` tidak dilonggarkan).
+  4. **Kartu notifikasi tidak bisa dibuka** dan label "Reply" hanya `<span>` tanpa aksi. Jejak
+     lokasi kini tautan ke `/project/<scope>/<card>` dan "Reply" memfokuskan kolom balasan.
+  Tambahan kecil: label waktu "baru saja" (sebelumnya "0m lalu"), avatar kolom balasan memakai
+  profil pengguna (bukan huruf "M" dari nama hardcoded), dan Home langsung diperbarui setelah
+  undangan dijawab (sebelumnya badge lonceng dan daftar project baru berubah setelah reload).
+  Data demo diisi lewat `scripts/seed-demo-comments.mjs` (16 komentar dari 5 anggota) karena tanpa
+  itu feed kosong akibat perbaikan nomor 1.
+
 - **2026-12-01** – **Dialog workspace tampil di belakang konten**. Gejala: membuka *Rename Workspace*
   menampilkan dialog yang tertutup kartu project dan header — judul "Ganti Nama Workspace" tidak
   terbaca dan header tetap terang. **Penyebab**: sidebar memakai `position: sticky`, dan sticky
