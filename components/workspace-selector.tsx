@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { ChevronDown, Layers, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   createWorkspace,
   deleteWorkspace,
@@ -144,10 +144,18 @@ export function WorkspaceSelector({
           return
         }
         const current = controlled ? value : selected
-        if (!current || !rows.some((w) => w.name === current)) {
-          const fallback = rows[0]
-          if (!controlled) setSelected(fallback.name)
-          onChange?.(fallback)
+        if (!current) {
+          // Sengaja TIDAK memilih workspace pertama secara otomatis.
+          // Sebelumnya entri pertama dipakai sebagai default, sehingga Home
+          // terbuka pada workspace kosong dan seluruh project seolah hilang.
+          // Tanpa pilihan = "Semua project" (tidak difilter).
+          if (!controlled) setSelected('')
+          return
+        }
+        if (!rows.some((w) => w.name === current)) {
+          // Workspace yang tersimpan sudah tidak ada: kembali ke "Semua project".
+          if (!controlled) setSelected('')
+          onChange?.(null)
         }
       })
       .catch(() => setWorkspaces([]))
@@ -277,6 +285,26 @@ export function WorkspaceSelector({
                     Recent workspace
                   </p>
                   <div className="space-y-0.5 max-h-48 overflow-y-auto">
+                    {/* Pilihan untuk melepas filter: tampilkan project dari semua workspace. */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!controlled) setSelected('')
+                        onChange?.(null)
+                        setOpen(false)
+                        setAnchor(null)
+                        setQuery('')
+                      }}
+                      className={`w-full flex items-center gap-2 text-left px-3 py-2 rounded-lg text-sm transition cursor-pointer ${
+                        !selected
+                          ? 'bg-blue-600 text-white font-semibold'
+                          : 'text-neutral-200 hover:bg-neutral-800'
+                      }`}
+                    >
+                      <Layers size={14} className="shrink-0 opacity-80" />
+                      Semua project
+                    </button>
+
                     {filtered.map((ws) => (
                       <button
                         key={ws.id}

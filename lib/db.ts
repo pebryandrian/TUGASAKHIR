@@ -279,46 +279,54 @@ async function assertCanManageProjects(): Promise<void> {
   if (!(await canCreateProject())) throw new Error(NO_PROJECT_MANAGER_MESSAGE)
 }
 
+// Daftar workspace yang relevan untuk pengguna yang sedang login.
+//
+// Sebelumnya fungsi ini mengembalikan SEMUA baris yang lolos RLS, termasuk
+// workspace milik akun lain (sisa pengujian). Akibatnya sidebar menampilkan
+// tujuh workspace, dan karena pemilih workspace mengambil entri pertama
+// (paling lama dibuat), Home terbuka pada workspace kosong — "Belum ada scope"
+// padahal 31 project ada di workspace lain.
+//
+// Sekarang yang diambil hanya workspace yang benar-benar terkait:
+//   * milik pengguna, atau
+//   * pengguna terdaftar di `workspace_members`, atau
+//   * berisi minimal satu project yang dapat dilihat pengguna.
+// Urutan: workspace milik sendiri lebih dulu, lalu berdasarkan nama.
 export async function listWorkspaces(): Promise<Workspace[]> {
   const db = supabase()
-  const { data, error } = await db
-    .from('workspaces')
-    .select('id, name, owner_id')
-    .order('created_at')
-  if (error) throw error
-
-  const rows = (data as Workspace[]) ?? []
-
-  // Member biasanya tidak terdaftar di `workspace_members`, sehingga RLS tidak
-  // mengembalikan workspace apa pun dan sidebar menampilkan "Belum ada
-  // workspace" padahal ia sedang mengerjakan project di dalamnya.
-  // Pelengkap: ambil workspace dari project yang dapat dilihat pengguna.
   const {
     data: { user },
   } = await db.auth.getUser()
-  if (!user) return rows
 
-  const { data: projects } = await db
-    .from('projects')
-    .select('workspace_id')
-    .not('workspace_id', 'is', null)
+  const [{ data, error }, memberRows, projectRows] = await Promise.all([
+    db.from('workspaces').select('id, name, owner_id'),
+    user
+      ? db.from('workspace_members').select('workspace_id').eq('user_id', user.id)
+      : Promise.resolve({ data: [] as { workspace_id: string }[] }),
+    db.from('projects').select('workspace_id').not('workspace_id', 'is', null),
+  ])
+  if (error) throw error
 
-  const missing = new Set(
-    ((projects ?? []) as { workspace_id: string | null }[])
-      .map((p) => p.workspace_id)
-      .filter((id): id is string => !!id && !rows.some((w) => w.id === id)),
-  )
-  if (missing.size === 0) return rows
+  const rows = (data as Workspace[]) ?? []
+  if (!user) return rows.sort((a, b) => a.name.localeCompare(b.name))
 
-  const { data: extra } = await db
-    .from('workspaces')
-    .select('id, name, owner_id')
-    .in('id', [...missing])
-    .order('created_at')
+  const related = new Set<string>()
+  for (const w of rows) if (w.owner_id === user.id) related.add(w.id)
+  for (const m of (memberRows.data ?? []) as { workspace_id: string }[]) {
+    related.add(m.workspace_id)
+  }
+  for (const p of (projectRows.data ?? []) as { workspace_id: string | null }[]) {
+    if (p.workspace_id) related.add(p.workspace_id)
+  }
 
-  const merged = [...rows, ...((extra as Workspace[]) ?? [])]
-  merged.sort((a, b) => a.name.localeCompare(b.name))
-  return merged
+  return rows
+    .filter((w) => related.has(w.id))
+    .sort((a, b) => {
+      const mineA = a.owner_id === user.id ? 0 : 1
+      const mineB = b.owner_id === user.id ? 0 : 1
+      if (mineA !== mineB) return mineA - mineB
+      return a.name.localeCompare(b.name)
+    })
 }
 
 export async function createWorkspace(name: string): Promise<Workspace> {
@@ -351,6 +359,10 @@ export async function deleteWorkspace(id: string): Promise<void> {
 // Pemilih workspace butuh minimal satu workspace untuk ditampilkan. Kalau akun
 // belum punya, buat satu default supaya sidebar tidak kosong dan project baru
 // punya tempat bergabung.
+//
+// Hanya workspace MILIK pengguna yang dihitung. Sebelumnya fungsi ini mengambil
+// baris pertama tanpa melihat pemiliknya, sehingga bisa mengembalikan workspace
+// milik akun lain sebagai "default".
 export async function ensureDefaultWorkspace(name = '2026 INVISUAL'): Promise<Workspace | null> {
   const db = supabase()
   const {
@@ -361,6 +373,7 @@ export async function ensureDefaultWorkspace(name = '2026 INVISUAL'): Promise<Wo
   const { data: rows, error } = await db
     .from('workspaces')
     .select('id, name, owner_id')
+    .eq('owner_id', user.id)
     .order('created_at')
     .limit(1)
   if (error) throw error
