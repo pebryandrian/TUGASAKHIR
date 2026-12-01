@@ -280,12 +280,45 @@ async function assertCanManageProjects(): Promise<void> {
 }
 
 export async function listWorkspaces(): Promise<Workspace[]> {
-  const { data, error } = await supabase()
+  const db = supabase()
+  const { data, error } = await db
     .from('workspaces')
     .select('id, name, owner_id')
     .order('created_at')
   if (error) throw error
-  return (data as Workspace[]) ?? []
+
+  const rows = (data as Workspace[]) ?? []
+
+  // Member biasanya tidak terdaftar di `workspace_members`, sehingga RLS tidak
+  // mengembalikan workspace apa pun dan sidebar menampilkan "Belum ada
+  // workspace" padahal ia sedang mengerjakan project di dalamnya.
+  // Pelengkap: ambil workspace dari project yang dapat dilihat pengguna.
+  const {
+    data: { user },
+  } = await db.auth.getUser()
+  if (!user) return rows
+
+  const { data: projects } = await db
+    .from('projects')
+    .select('workspace_id')
+    .not('workspace_id', 'is', null)
+
+  const missing = new Set(
+    ((projects ?? []) as { workspace_id: string | null }[])
+      .map((p) => p.workspace_id)
+      .filter((id): id is string => !!id && !rows.some((w) => w.id === id)),
+  )
+  if (missing.size === 0) return rows
+
+  const { data: extra } = await db
+    .from('workspaces')
+    .select('id, name, owner_id')
+    .in('id', [...missing])
+    .order('created_at')
+
+  const merged = [...rows, ...((extra as Workspace[]) ?? [])]
+  merged.sort((a, b) => a.name.localeCompare(b.name))
+  return merged
 }
 
 export async function createWorkspace(name: string): Promise<Workspace> {

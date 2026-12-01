@@ -22,6 +22,7 @@ export function WorkspaceSelector({
   value,
   onChange,
   canManage = true,
+  emptyLabel = 'Belum ada workspace',
 }: {
   initial?: string
   value?: string
@@ -31,6 +32,8 @@ export function WorkspaceSelector({
    * disembunyikan (dipakai untuk Member; pengelolaan workspace hanya PM).
    */
   canManage?: boolean
+  /** Teks saat belum ada workspace yang bisa dibaca. */
+  emptyLabel?: string
 }) {
   const controlled = value !== undefined
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
@@ -234,7 +237,7 @@ export function WorkspaceSelector({
                   <span className="text-xs font-semibold text-white truncate">{selected}</span>
                 </>
               ) : (
-                <span className="text-xs text-neutral-500 truncate">Belum ada workspace</span>
+                <span className="text-xs text-neutral-500 truncate">{emptyLabel}</span>
               )}
             </div>
             <ChevronDown size={15} className="text-neutral-400 shrink-0" />

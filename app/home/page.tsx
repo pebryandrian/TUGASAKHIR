@@ -1202,6 +1202,7 @@ export default function DashboardPage() {
                   setSelectedScope(null)
                 }}
                 canManage={canCreate}
+                emptyLabel={projects.length > 0 ? 'Semua project' : 'Belum ada workspace'}
               />
             </div>
 
