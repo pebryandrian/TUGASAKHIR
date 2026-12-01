@@ -257,7 +257,7 @@ export function NotificationPanel({
         </header>
 
         <div className="flex-1 flex overflow-hidden">
-          <aside className="w-64 shrink-0 border-r border-neutral-800/80 p-6 overflow-y-auto">
+          <aside className="w-64 shrink-0 border-r border-neutral-800/80 p-6 overflow-y-auto scrollbar-visible">
             <p className="text-base font-semibold text-neutral-100 mb-3">Sort by Board</p>
             <div className="space-y-1">
               {[null, ...boards].map((b) => (
@@ -277,7 +277,7 @@ export function NotificationPanel({
             </div>
           </aside>
 
-          <main className="flex-1 overflow-y-auto p-8">
+          <main className="flex-1 overflow-y-auto p-8 scrollbar-visible">
             {notice && <p className="mb-4 text-xs text-red-400">{notice}</p>}
 
             {tab === 'invitation' ? (
