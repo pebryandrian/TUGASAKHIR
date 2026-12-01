@@ -32,6 +32,8 @@ function readStore(): { bookmarks: string[]; seenAt: string } {
 
 function relativeTime(iso: string): string {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  // "0m" terbaca seperti kesalahan; kurang dari satu menit cukup "baru saja".
+  if (minutes < 1) return 'baru saja'
   if (minutes < 60) return `${minutes}m`
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h`
   return `${Math.floor(minutes / 1440)}d`
@@ -65,6 +67,7 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
   const [myName, setMyName] = useState('')
+  const [myAvatar, setMyAvatar] = useState<string | null>(null)
   const [bookmarks, setBookmarks] = useState<string[]>([])
   const [seenAt, setSeenAt] = useState('')
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -86,6 +89,7 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
       .then(([rows, profile, invites]) => {
         setItems(rows)
         setMyName(profile?.name ?? '')
+        setMyAvatar(profile?.avatar_url ?? null)
         setInvitations(invites)
       })
       .catch((e) => setNotice(e?.message || 'Gagal memuat notifikasi.'))
@@ -300,7 +304,10 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                             .
                           </p>
                           <p className="text-[11px] text-neutral-500 mt-1">
-                            {relativeTime(inv.invited_at)} lalu
+                            {(() => {
+                              const when = relativeTime(inv.invited_at)
+                              return when === 'baru saja' ? when : `${when} lalu`
+                            })()}
                           </p>
 
                           <div className="flex items-center gap-2 mt-4">
@@ -431,7 +438,7 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                       </div>
 
                       <div className="border-t border-neutral-800/90 px-5 py-4 flex items-center gap-3">
-                        <Avatar name="Me" src={null} size={36} />
+                        <Avatar name={myName || 'Saya'} src={myAvatar} size={36} />
                         <input
                           id={`reply-${item.id}`}
                           value={drafts[item.id] || ''}
