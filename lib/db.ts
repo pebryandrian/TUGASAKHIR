@@ -973,28 +973,39 @@ export interface NotificationItem {
 }
 
 // Notifikasi = komentar pada semua task yang boleh dibaca user (RLS `cm_all`).
+// Komentar milik sendiri tidak ditampilkan: notifikasi adalah pemberitahuan
+// tentang aktivitas ORANG LAIN. Tanpa filter ini, setiap kali pengguna menulis
+// komentar ia langsung "memberi notifikasi" kepada dirinya sendiri.
 export async function listNotifications(): Promise<NotificationItem[]> {
-  const { data, error } = await supabase()
+  const db = supabase()
+  const {
+    data: { user },
+  } = await db.auth.getUser()
+
+  const { data, error } = await db
     .from('comments')
     .select(
-      'id, task_id, body, likes, created_at, profiles(name, avatar_url), tasks(title, task_groups(title), projects(name, scope))',
+      'id, task_id, body, likes, created_at, author_id, profiles(name, avatar_url), tasks(title, task_groups(title), projects(name, scope))',
     )
     .order('created_at', { ascending: false })
     .limit(50)
   if (error) throw error
-  return ((data ?? []) as any[]).map((row) => ({
-    id: row.id,
-    task_id: row.task_id,
-    body: row.body,
-    likes: row.likes ?? 0,
-    created_at: row.created_at,
-    author_name: row.profiles?.name ?? 'Unknown',
-    author_avatar: row.profiles?.avatar_url ?? null,
-    scope: row.tasks?.projects?.scope ?? '',
-    board: row.tasks?.projects?.name ?? '',
-    group_title: row.tasks?.task_groups?.title ?? '',
-    task_title: row.tasks?.title ?? '',
-  }))
+
+  return ((data ?? []) as any[])
+    .filter((row) => !user || row.author_id !== user.id)
+    .map((row) => ({
+      id: row.id,
+      task_id: row.task_id,
+      body: row.body,
+      likes: row.likes ?? 0,
+      created_at: row.created_at,
+      author_name: row.profiles?.name ?? 'Unknown',
+      author_avatar: row.profiles?.avatar_url ?? null,
+      scope: row.tasks?.projects?.scope ?? '',
+      board: row.tasks?.projects?.name ?? '',
+      group_title: row.tasks?.task_groups?.title ?? '',
+      task_title: row.tasks?.title ?? '',
+    }))
 }
 
 // ======================== DOC ========================
