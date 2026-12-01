@@ -379,8 +379,20 @@ export function WorkspaceSelector({
           disabled={!selectedWs || !canManage}
           onClick={toggleMenu}
           className="p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800/60 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shrink-0"
-          aria-label={canManage ? 'Opsi workspace' : 'Hanya Project Manager yang dapat mengubah workspace'}
-          title={canManage ? 'Opsi workspace' : 'Hanya Project Manager yang dapat mengubah workspace'}
+          aria-label={
+            !canManage
+              ? 'Hanya Project Manager yang dapat mengubah workspace'
+              : !selectedWs
+                ? 'Pilih workspace dulu untuk mengganti nama atau menghapusnya'
+                : 'Opsi workspace'
+          }
+          title={
+            !canManage
+              ? 'Hanya Project Manager yang dapat mengubah workspace'
+              : !selectedWs
+                ? 'Pilih workspace dulu untuk mengganti nama atau menghapusnya'
+                : 'Opsi workspace'
+          }
         >
           <MoreHorizontal size={16} />
         </button>
@@ -435,7 +447,15 @@ export function WorkspaceSelector({
           )}
       </div>
 
-      {showModal && canManage && (
+      {/* Modal dibuat lewat portal ke <body>.
+          Sidebar memakai `position: sticky`, dan sticky SELALU membentuk stacking
+          context. Tanpa portal, `z-[120]` dialog terkurung di dalam sidebar,
+          sehingga kartu project (di <main>) dan header menimpanya — dialog
+          tampak "tenggelam" di belakang konten. */}
+      {showModal &&
+        canManage &&
+        mounted &&
+        createPortal(
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
@@ -487,10 +507,14 @@ export function WorkspaceSelector({
               </button>
             </div>
           </form>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
 
-      {dialog && canManage && (
+      {dialog &&
+        canManage &&
+        mounted &&
+        createPortal(
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
@@ -553,8 +577,9 @@ export function WorkspaceSelector({
               </button>
             </div>
           </form>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </>
   )
 }
