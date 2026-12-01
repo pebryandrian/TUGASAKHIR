@@ -153,6 +153,27 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **My Member dirapikan + 5 anggota tim contoh yang sungguhan**.
+  (a) **Sumber data**: bagian My Member sebelumnya memakai `listProfiles()` sehingga **semua** akun
+  yang pernah mendaftar ikut tampil (35 baris, termasuk akun uji coba seperti *Check User*, *Probe*,
+  *RLS pm*, *F2 Check*). Sekarang `listTeamProfiles()` hanya mengambil orang yang benar-benar
+  terlibat — pengguna sendiri, pemilik project, dan anggota pada project yang terlihat (disaring lagi
+  bila workspace aktif dipilih).
+  (b) **Peran & jumlah project**: `listTeamRoles()` memakai project yang **terlihat**, bukan hanya
+  yang dikelola, sehingga POV Member tidak lagi menampilkan "0 Project Manager" dan "Belum ada
+  project"; pemilik project selalu dihitung Project Manager walau tidak punya baris di
+  `project_members`; jumlah project dihitung sekali per orang.
+  (c) **Tampilan**: header berisi jumlah anggota + pita "N Project Manager" (ungu) dan "N Member";
+  daftar berbentuk baris kartu dengan kolom Member / Project / Role, avatar, badge "Anda", badge
+  peran berwarna, pencarian, dan pengurutan.
+  (d) **Anggota contoh**: `scripts/seed-demo-members.mjs` mendaftarkan 5 akun Supabase Auth asli
+  (**Dinda Ayu Pramesti**, **Rangga Prasetyo**, **Nadia Kusuma**, **Fajar Ramadhan**, **Sinta
+  Maharani** — password `Member2026!`), menambahkannya ke project milik akun PM demo, dan menugaskan
+  tugas yang belum punya penanggung jawab (maks. 2 per project, tidak menimpa penugasan lama).
+  Hasil: 62 baris keanggotaan dan 62 tugas ditugaskan; My Member berisi 6 anggota.
+  Verifikasi (Edge headless): POV PM 7 baris (1 PM / 6 Member); POV Member `dinda@invisual.test`
+  5 baris (1 PM / 4 Member) dengan jumlah project terisi; `tsc --noEmit` bersih.
+
 - **2026-12-01** – **5 project contoh untuk setiap scope**. Sebelumnya hanya scope Font yang
   berisi banyak contoh; keempat scope lain baru punya satu project, sehingga kartu di Home terlihat
   kosong. Sekarang `demoProjects` berisi **30 project**:
