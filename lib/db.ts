@@ -1107,14 +1107,35 @@ export async function listMyInvitations(): Promise<InvitationItem[]> {
     .order('invited_at', { ascending: false })
   if (error) throw error
 
-  return ((data ?? []) as any[]).map((row) => ({
-    project_id: row.project_id,
-    project_name: row.projects?.name ?? 'Project',
-    project_scope: row.projects?.scope ?? null,
-    role: row.role === 'project_manager' ? 'project_manager' : 'member',
-    invited_by_name: row.inviter?.name ?? null,
-    invited_at: row.invited_at ?? new Date().toISOString(),
-  }))
+  const rows = (data ?? []) as any[]
+
+  // RLS pada `projects` hanya mengizinkan anggota AKTIF, sehingga embed
+  // `projects(name, scope)` bernilai null untuk undangan yang belum diterima.
+  // Tanpa ini, kartu undangan berbunyi "... ke project Project". Nama diambil
+  // lewat RPC security-definer yang hanya mengembalikan nama + scope milik
+  // undangan pengguna ini (lihat 20261203000000_invitation_project_name.sql).
+  let briefs = new Map<string, { name: string; scope: string | null }>()
+  if (rows.some((row) => !row.projects)) {
+    const { data: briefRows } = await db.rpc('invisual_invitation_projects')
+    briefs = new Map(
+      ((briefRows ?? []) as any[]).map((b) => [
+        b.project_id as string,
+        { name: b.project_name as string, scope: (b.project_scope ?? null) as string | null },
+      ]),
+    )
+  }
+
+  return rows.map((row) => {
+    const brief = briefs.get(row.project_id)
+    return {
+      project_id: row.project_id,
+      project_name: row.projects?.name ?? brief?.name ?? 'Project',
+      project_scope: row.projects?.scope ?? brief?.scope ?? null,
+      role: row.role === 'project_manager' ? 'project_manager' : 'member',
+      invited_by_name: row.inviter?.name ?? null,
+      invited_at: row.invited_at ?? new Date().toISOString(),
+    }
+  })
 }
 
 // Menerima atau menolak undangan. Menolak = menghapus baris keanggotaan.
