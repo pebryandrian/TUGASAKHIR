@@ -153,6 +153,24 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **Home tidak lagi terbuka pada workspace kosong**. Gejala: login sebagai PM,
+  Home menampilkan "Belum ada scope" dan My Member hanya 1 orang, padahal ada 31 project dan 6
+  anggota; pemilih workspace menampilkan "2027 INVISUAL" dan tidak bisa dipakai berpindah.
+  (a) **Penyebab 1**: `listWorkspaces()` mengembalikan **semua** baris yang lolos RLS, termasuk
+  workspace milik akun lain sisa pengujian — database berisi 7 workspace (2025/2026/2027/2028
+  INVISUAL milik tiga akun) sedangkan seluruh 31 project hanya ada di **INVISUAL STUDIO** milik
+  akun PM. Sekarang hanya workspace yang terkait dengan pengguna yang dikembalikan (miliknya,
+  tempat ia terdaftar di `workspace_members`, atau yang berisi project yang dapat dilihatnya),
+  diurutkan milik sendiri lebih dulu.
+  (b) **Penyebab 2**: `WorkspaceSelector` otomatis memilih entri pertama bila belum ada pilihan;
+  entri pertama itu (paling lama dibuat) adalah workspace kosong milik akun lain. Sekarang tidak ada
+  pemilihan otomatis — tanpa pilihan berarti **"Semua project"** (tidak difilter), dan pilihan
+  "Semua project" ditambahkan di dropdown untuk melepas filter.
+  (c) `ensureDefaultWorkspace()` hanya menghitung workspace milik pengguna.
+  Verifikasi (Edge headless): POV PM langsung menampilkan 5 scope + My Member 1 PM / 6 Member,
+  dropdown hanya berisi "Semua project" dan "INVISUAL STUDIO", berpindah workspace berhasil;
+  POV Member 5 scope + Tugas Saya; tanpa exception konsol.
+
 - **2026-12-01** – **Verifikasi migrasi keamanan + tiga perbaikan lanjutan**.
   (a) **Verifikasi setelah `security_hardening` dijalankan**: seluruh uji izin lulus — Member **ditolak**
   saat membuat tugas, membuat grup, membuat status, mengganti penanggung jawab, menaikkan perannya
