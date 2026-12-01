@@ -4188,7 +4188,10 @@ export default function ProjectDetailPage() {
                         </>
                       ) : (
                         <span className="text-xs text-neutral-500 truncate">
-                          Belum ada workspace
+                          {/* Sedang berada di dalam sebuah project berarti pengguna
+                              tergabung di suatu workspace. Daftar nama workspace baru
+                              terbaca setelah migrasi 20261202000000 dijalankan. */}
+                          Semua workspace
                         </span>
                       )}
                     </div>
@@ -5367,20 +5370,22 @@ export default function ProjectDetailPage() {
                                               })}
                                             </div>
 
-                                            {/* Add New Label */}
-                                            <div className="mt-2 pt-2 border-t border-neutral-800/80">
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  setActiveStatusPicker(null)
-                                                  setShowManageLabels(true)
-                                                }}
-                                                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-neutral-300 hover:bg-neutral-800 transition cursor-pointer"
-                                              >
-                                                <Plus size={13} strokeWidth={2.5} />
-                                                <span>Add New Label</span>
-                                              </button>
-                                            </div>
+                                            {/* Add New Label — hanya Project Manager */}
+                                            {can.manageLabels && (
+                                              <div className="mt-2 pt-2 border-t border-neutral-800/80">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setActiveStatusPicker(null)
+                                                    setShowManageLabels(true)
+                                                  }}
+                                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-neutral-300 hover:bg-neutral-800 transition cursor-pointer"
+                                                >
+                                                  <Plus size={13} strokeWidth={2.5} />
+                                                  <span>Add New Label</span>
+                                                </button>
+                                              </div>
+                                            )}
                                           </TablePopover>
                                         )}
                                       </td>
@@ -5733,27 +5738,29 @@ export default function ProjectDetailPage() {
                                   )
                                 })}
 
-                                {/* Add Task Row */}
-                                <tr className="border-b border-neutral-800/80">
-                                  <td className="border-r border-neutral-800/80" />
-                                  <td className="px-4 py-2 border-r border-neutral-800/80">
-                                    <button
-                                      type="button"
-                                      onClick={() => openNewItemModal()}
-                                      className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-blue-400 transition cursor-pointer"
-                                    >
-                                      <Plus size={13} strokeWidth={2.5} />
-                                      <span>Add Task</span>
-                                    </button>
-                                  </td>
-                                  <td className="border-r border-neutral-800/80" />
-                                  <td className="border-r border-neutral-800/80" />
-                                  <td className="border-r border-neutral-800/80" />
-                                  {extraColumns.map((c) => (
-                                    <td key={c} className="border-r border-neutral-800/80" />
-                                  ))}
-                                  <td />
-                                </tr>
+                                {/* Add Task Row — hanya Project Manager (UC-03) */}
+                                {can.createTasks && (
+                                  <tr className="border-b border-neutral-800/80">
+                                    <td className="border-r border-neutral-800/80" />
+                                    <td className="px-4 py-2 border-r border-neutral-800/80">
+                                      <button
+                                        type="button"
+                                        onClick={() => openNewItemModal()}
+                                        className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-blue-400 transition cursor-pointer"
+                                      >
+                                        <Plus size={13} strokeWidth={2.5} />
+                                        <span>Add Task</span>
+                                      </button>
+                                    </td>
+                                    <td className="border-r border-neutral-800/80" />
+                                    <td className="border-r border-neutral-800/80" />
+                                    <td className="border-r border-neutral-800/80" />
+                                    {extraColumns.map((c) => (
+                                      <td key={c} className="border-r border-neutral-800/80" />
+                                    ))}
+                                    <td />
+                                  </tr>
+                                )}
 
                                 {/* Summary / Progress Bar Footer Row */}
                                 <tr className="border-b border-neutral-800/80 bg-transparent">
@@ -6801,7 +6808,12 @@ export default function ProjectDetailPage() {
                 setShowDateDropdown(false)
               }}
             />
-            <div className="relative w-full max-w-[460px] bg-[#1e2025] border border-[#343740] rounded-xl shadow-2xl z-10 p-6 animate-in fade-in zoom-in-95 duration-150">
+            <div
+              className="relative w-full max-w-[460px] bg-[#1e2025] border border-[#343740] rounded-xl shadow-2xl z-10 p-6 animate-in fade-in zoom-in-95 duration-150"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Buat item baru"
+            >
               {/* Modal Header */}
               <div className="flex items-center justify-between mb-6">
                 <div>
