@@ -153,6 +153,31 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **Audit keamanan & perbaikan dependensi**.
+  (a) **Celah hak akses (temuan utama)**: menyembunyikan tombol di antarmuka tidak cukup —
+  dengan token login miliknya, seorang Member masih dapat **membuat tugas**, **membuat grup
+  tugas**, **membuat status**, **mengganti penanggung jawab tugas**, dan **mengubah peran anggota
+  lain** lewat API Supabase langsung, karena policy RLS untuk `tasks` masih mengizinkan siapa pun
+  yang tergabung di project dan empat migrasi RLS belum pernah dijalankan. Perbaikan: migrasi baru
+  `supabase/migrations/20261201000000_security_hardening.sql` yang menggabungkan
+  `20261114000000`, `20261124000000`, `20261125000000`, `20261126000000` **plus** menutup lubang
+  `tasks` (INSERT hanya PM; UPDATE hanya PM atau tugas yang ditugaskan ke dirinya; DELETE hanya PM),
+  mengunci `profiles` (Member boleh ubah profilnya sendiri; peran orang lain hanya PM), dan
+  membatasi `project_members` (anggota tetap bisa menerima undangan & keluar, tetapi tidak bisa
+  menaikkan perannya). Tombol **Isi contoh tugas** pada board kosong juga disembunyikan dari Member.
+  (b) **Dependensi**: `npm audit` melaporkan 15 kerentanan (1 critical, 6 high, 8 moderate) —
+  Next.js 16.3.3 terkena RCE pada Image Optimization dan `next/og`, serta `shadcn` membawa hono,
+  body-parser, undici, dan systeminformation versi rentan. Next dinaikkan ke **16.4.6**, `shadcn`
+  dipindah ke `devDependencies` (alat CLI, tidak diimpor kode aplikasi), lalu `npm audit fix`.
+  Hasil: **0 kerentanan**.
+  (c) **Yang sudah aman**: akses `anon` ditolak di seluruh tabel, tidak ada secret di repo,
+  `.env.local` tidak pernah ter-commit, tidak ada `dangerouslySetInnerHTML`, Member tidak dapat
+  mengubah/menghapus project, membuat project/workspace, atau menghapus tugas.
+  (d) **Dokumen baru** `docs/audit-keamanan.md` berisi hasil audit lengkap, daftar migrasi yang
+  belum dijalankan, dan hal yang masih kurang.
+  Verifikasi: `tsc --noEmit` bersih, `next build` sukses, uji browser (home, modal scope, board
+  Kopibara, tab Gantt & Chart) tanpa error konsol.
+
 - **2026-12-01** – **My Member dirapikan + 5 anggota tim contoh yang sungguhan**.
   (a) **Sumber data**: bagian My Member sebelumnya memakai `listProfiles()` sehingga **semua** akun
   yang pernah mendaftar ikut tampil (35 baris, termasuk akun uji coba seperti *Check User*, *Probe*,

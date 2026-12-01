@@ -131,10 +131,24 @@ Dipertahankan atas permintaan pemilik aplikasi; tidak mengurangi pemenuhan kebut
 ## 9. Migrasi database yang belum dijalankan
 
 Aplikasi tetap berjalan tanpa migrasi ini (fitur terkait menampilkan pesan), tetapi
-kebutuhan berikut baru terpenuhi penuh setelah dijalankan:
+hak akses belum sepenuhnya terkunci. **Lihat `docs/audit-keamanan.md` untuk hasil
+audit keamanan lengkap.**
+
+Urutan yang disarankan:
+
+1. `20261201000000_security_hardening.sql` — **paling penting**: menutup celah Member
+   (membuat tugas/grup/status, mengganti penanggung jawab, mengubah peran anggota lain).
+   Berkas ini sudah menggabungkan `20261114000000`, `20261124000000`,
+   `20261125000000`, dan `20261126000000`.
+2. `20261113000000_subtask_meta.sql` — kolom meta subtask.
+3. `20261123000000_project_invitations.sql` — alur undangan.
+4. `20261114000003_workspace_members_role.sql` — peran anggota workspace.
+
+Kebutuhan berikut baru terpenuhi penuh setelah migrasi dijalankan:
 
 | Migrasi | Untuk |
 |---|---|
+| `20261201000000_security_hardening.sql` | Skenario 10 (Member ditolak saat membuat tugas/grup/status), F-13 penanggung jawab hanya PM, UC-02 ubah peran hanya PM. **Menggabungkan empat migrasi di bawah.** |
 | `20261114000000_rls_roles.sql` | Skenario 10 (Member ditolak saat menghapus/mengubah) |
 | `20261114000001_attachments_storage.sql` | F-12 unggah lampiran (bucket `task-attachments`) |
 | `20261114000002_storage_avatars_docs.sql` | F-11 berkas Doc & F-14 foto profil |
@@ -144,6 +158,7 @@ kebutuhan berikut baru terpenuhi penuh setelah dijalankan:
 | `20261125000000_team_member_roles.sql` | Ubah peran anggota dari Home (di tingkat database) |
 | `20261126000000_workspace_scope_manager_only.sql` | Workspace & proyek hanya PM (di tingkat database) |
 | `20261127000000_attachment_links.sql` | Lampiran tautan (kolom `attachments.url`) |
+| `20261113000000_subtask_meta.sql` | Meta subtask (assignee/status/tenggat/prioritas) |
 
 ## 10. Ringkasan
 
