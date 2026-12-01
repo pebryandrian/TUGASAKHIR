@@ -153,6 +153,17 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **Dialog workspace tampil di belakang konten**. Gejala: membuka *Rename Workspace*
+  menampilkan dialog yang tertutup kartu project dan header — judul "Ganti Nama Workspace" tidak
+  terbaca dan header tetap terang. **Penyebab**: sidebar memakai `position: sticky`, dan sticky
+  **selalu** membentuk stacking context, sehingga `z-[120]` dialog terkurung di dalam sidebar;
+  kartu di `<main>` (muncul setelah `<aside>` di DOM) dan header `z-50` menimpanya. Bukti pengukuran:
+  pada titik judul dialog, elemen teratas adalah `IMG` kartu scope, bukan dialog. **Perbaikan**: ketiga
+  modal `WorkspaceSelector` (Buat Workspace Baru, Ganti Nama, Hapus) dirender lewat `createPortal` ke
+  `<body>`, sama seperti dropdown-nya. Sekaligus tombol ⋯ kini menjelaskan alasannya saat nonaktif
+  ("Pilih workspace dulu untuk mengganti nama atau menghapusnya"). Verifikasi: dialog tepat di tengah
+  (788,454 = pusat viewport), judul terbaca, modal Add Workspace juga benar, dapat ditutup.
+
 - **2026-12-01** – **Home tidak lagi terbuka pada workspace kosong**. Gejala: login sebagai PM,
   Home menampilkan "Belum ada scope" dan My Member hanya 1 orang, padahal ada 31 project dan 6
   anggota; pemilih workspace menampilkan "2027 INVISUAL" dan tidak bisa dipakai berpindah.
