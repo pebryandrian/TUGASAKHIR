@@ -136,13 +136,14 @@ audit keamanan lengkap.**
 
 Urutan yang disarankan:
 
-1. `20261201000000_security_hardening.sql` — **paling penting**: menutup celah Member
+1. `20261201000000_security_hardening.sql` — **sudah dijalankan** ✅: menutup celah Member
    (membuat tugas/grup/status, mengganti penanggung jawab, mengubah peran anggota lain).
    Berkas ini sudah menggabungkan `20261114000000`, `20261124000000`,
    `20261125000000`, dan `20261126000000`.
-2. `20261113000000_subtask_meta.sql` — kolom meta subtask.
-3. `20261123000000_project_invitations.sql` — alur undangan.
-4. `20261114000003_workspace_members_role.sql` — peran anggota workspace.
+2. `20261202000000_workspace_read_for_members.sql` — Member dapat membaca workspace-nya.
+3. `20261113000000_subtask_meta.sql` — kolom meta subtask.
+4. `20261123000000_project_invitations.sql` — alur undangan.
+5. `20261114000003_workspace_members_role.sql` — peran anggota workspace.
 
 Kebutuhan berikut baru terpenuhi penuh setelah migrasi dijalankan:
 

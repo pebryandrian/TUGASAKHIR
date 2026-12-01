@@ -27,50 +27,48 @@ dipakai untuk sidang atau produksi. Rinciannya di bawah.
 
 ## 2. Belum aman ⚠️ — WAJIB dijalankan
 
-### 2.1 Celah hak akses Member (temuan utama)
+### 2.1 Celah hak akses Member — SUDAH DITUTUP ✅
 
-Menyembunyikan tombol di antarmuka **tidak cukup**. Dengan token login miliknya,
-seorang Member masih dapat memanggil API Supabase langsung dan:
+Migrasi `20261201000000_security_hardening.sql` **sudah dijalankan** pada
+1 Desember 2026. Hasil verifikasi ulang:
 
-| Tindakan | Status sebelum migrasi | Seharusnya |
+| Tindakan Member | Sebelum | Sesudah |
 |---|---|---|
-| Membuat tugas | **DIIZINKAN** | hanya PM |
-| Membuat grup tugas | **DIIZINKAN** | hanya PM |
-| Membuat status alur kerja | **DIIZINKAN** | hanya PM |
-| Mengganti penanggung jawab tugas | **DIIZINKAN** | hanya PM |
-| Mengubah peran anggota lain | **DIIZINKAN** | hanya PM |
+| Membuat tugas | DIIZINKAN | **DITOLAK** ✅ |
+| Membuat grup tugas | DIIZINKAN | **DITOLAK** ✅ |
+| Membuat status | DIIZINKAN | **DITOLAK** ✅ |
+| Mengganti penanggung jawab | DIIZINKAN | **DITOLAK** ✅ |
+| Menaikkan peran sendiri | DIIZINKAN | **DITOLAK** ✅ |
+| Mengubah peran orang lain | DIIZINKAN | **DITOLAK** ✅ |
+| Menghapus tugas | DITOLAK | **DITOLAK** ✅ |
+| Mengubah project | DITOLAK | **DITOLAK** ✅ |
 
-Bukti uji (akun Member `dinda@invisual.test`, sebelum migrasi):
+Alur sah yang dipastikan tetap berjalan: Member mengubah status dan mencentang
+tugasnya sendiri, mengubah nama profilnya, dan menandai favorit. PM tetap dapat
+membuat grup/tugas/status dan mengubah peran anggota.
+
+### 2.2 Perbaikan yang menyusul pengetatan
+
+Pengetatan RLS memunculkan satu efek samping: Member tidak dapat membaca tabel
+`workspaces` sama sekali (0 baris), sehingga sidebar menampilkan "Belum ada
+workspace". Perbaikannya ada di migrasi berikut — **belum dijalankan**:
 
 ```
-buat grup tugas       : 1 baris — CEK!
-buat status           : 1 baris — CEK!
-ganti penanggung jawab: 1 baris — CEK!
-ubah peran orang      : 1 baris — CEK!
+supabase/migrations/20261202000000_workspace_read_for_members.sql
 ```
 
-**Perbaikan:** jalankan satu berkas berikut di Supabase → SQL Editor:
+Sebelum migrasi ini jalan, antarmuka menampilkan "Semua workspace" / "Semua
+project" (bukan pesan menyesatkan "Belum ada workspace"). Setelah dijalankan,
+nama workspace yang diikuti akan muncul di sidebar dan pemilih workspace.
 
-```
-supabase/migrations/20261201000000_security_hardening.sql
-```
-
-Berkas ini menggabungkan empat migrasi RLS yang belum pernah dijalankan
-(`20261114000000`, `20261124000000`, `20261125000000`, `20261126000000`) dan
-menutup lubang `tasks` yang belum ditangani migrasi mana pun.
-
-Setelah dijalankan, kelima tindakan di atas ditolak, sedangkan yang berikut
-tetap berjalan normal: Member membaca project, mengubah status dan centang
-tugasnya sendiri, mengubah nama/foto profilnya, menerima undangan, dan keluar
-dari project.
-
-### 2.2 Migrasi lain yang belum dijalankan
+### 2.3 Migrasi lain yang belum dijalankan
 
 Hasil pemeriksaan langsung ke database (1 Des 2026):
 
 | Migrasi | Status | Dampak bila belum |
 |---|---|---|
-| `20261201000000_security_hardening` | **BELUM** | celah di 2.1 tetap terbuka |
+| `20261201000000_security_hardening` | **ADA** ✅ | — |
+| `20261202000000_workspace_read_for_members` | **BELUM** | nama workspace tidak terbaca Member |
 | `20261113000000_subtask_meta` | **BELUM** | meta subtask (assignee/status/tenggat) tidak tersimpan |
 | `20261123000000_project_invitations` | **BELUM** | alur undangan tidak aktif; anggota langsung ditambahkan |
 | `20261114000003_workspace_members_role` | **BELUM** | kolom peran anggota workspace tidak ada |
@@ -79,7 +77,7 @@ Hasil pemeriksaan langsung ke database (1 Des 2026):
 | `20261127000000_attachment_links` | ADA | — |
 | `20261128000000_project_archive` | ADA | — |
 
-Urutan yang disarankan: **security_hardening** dulu, lalu **subtask_meta**,
+Urutan yang disarankan: **workspace_read_for_members**, lalu **subtask_meta**,
 lalu **project_invitations**, lalu **workspace_members_role**.
 
 ---
@@ -119,10 +117,13 @@ Teknis:
 
 ## 5. Ringkasan tindakan
 
-1. **Wajib:** jalankan `supabase/migrations/20261201000000_security_hardening.sql`.
-2. **Sangat disarankan:** jalankan tiga migrasi lain di tabel 2.2.
-3. Opsional: bersihkan akun uji coba, aktifkan verifikasi email, siapkan backup.
-4. Setelah BAB 5–6 laporan tersedia, audit ulang bagian tersebut.
+1. ✅ **Selesai:** `security_hardening` sudah dijalankan — celah hak akses Member tertutup.
+2. **Sangat disarankan:** jalankan `20261202000000_workspace_read_for_members.sql`
+   agar Member dapat melihat nama workspace-nya.
+3. Lalu tiga migrasi lain: `subtask_meta`, `project_invitations`, `workspace_members_role`.
+4. Opsional: bersihkan akun uji coba, aktifkan verifikasi email, siapkan backup.
+5. Setelah BAB 5–6 laporan tersedia, audit ulang bagian tersebut.
 
-Tanpa langkah 1, aplikasi **belum aman** untuk dipakai bersama orang lain,
-karena seorang Member dapat mengubah struktur project lewat API.
+Status keamanan saat ini: **aman untuk dipakai bersama orang lain**. Member tidak
+dapat lagi mengubah struktur project, tugas orang lain, atau peran anggota lain,
+baik lewat antarmuka maupun lewat API langsung.

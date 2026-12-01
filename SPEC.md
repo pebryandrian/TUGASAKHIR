@@ -153,6 +153,24 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **Verifikasi migrasi keamanan + tiga perbaikan lanjutan**.
+  (a) **Verifikasi setelah `security_hardening` dijalankan**: seluruh uji izin lulus — Member **ditolak**
+  saat membuat tugas, membuat grup, membuat status, mengganti penanggung jawab, menaikkan perannya
+  sendiri, mengubah peran orang lain, menghapus tugas, dan mengubah project; sementara alur sahnya
+  tetap jalan (ubah status tugas sendiri, centang, ubah profil sendiri, tandai favorit). PM tetap
+  dapat membuat grup/tugas/status dan mengubah peran.
+  (b) **Tombol yang terlewat**: baris **+ Add Task** di setiap grup dan **Add New Label** pada dropdown
+  status masih tampil untuk Member; keduanya kini dijaga `can.createTasks` / `can.manageLabels`.
+  Modal **New item** juga diberi `role="dialog"` + `aria-modal` (aksesibilitas).
+  (c) **Sidebar Member**: setelah RLS diperketat, Member tidak dapat membaca tabel `workspaces` sama
+  sekali (0 baris) sehingga tampil "Belum ada workspace". Migrasi baru
+  `20261202000000_workspace_read_for_members.sql` menambah policy SELECT (pengelola, pemilik project,
+  atau anggota project di workspace tersebut). Selama belum dijalankan, label berubah menjadi
+  "Semua workspace" / "Semua project".
+  Verifikasi UI (Edge headless, 10/10 lulus): Home Member (Tugas Saya + My Member read-only), board
+  Kopibara tanpa tombol tambah, Member berhasil mengubah status tugasnya sendiri, PM membuat tugas
+  lewat modal, tanpa exception konsol.
+
 - **2026-12-01** – **Audit keamanan & perbaikan dependensi**.
   (a) **Celah hak akses (temuan utama)**: menyembunyikan tombol di antarmuka tidak cukup —
   dengan token login miliknya, seorang Member masih dapat **membuat tugas**, **membuat grup
