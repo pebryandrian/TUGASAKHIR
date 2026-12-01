@@ -42,6 +42,26 @@ const BODIES = [
   'Aset pendukung sudah lengkap. Tinggal menunggu persetujuan akhir dari klien.',
 ]
 
+// Pertanyaan ke PM. Dibuat berbeda per project agar feed tidak terlihat seperti
+// teks yang disalin berulang.
+const TO_PM = [
+  'mohon dicek apakah versi ini sudah bisa dipakai untuk presentasi klien.',
+  'apakah warna latar ini sudah aman untuk cetak? Saya ragu di bagian gradasinya.',
+  'saya butuh keputusan soal pilihan huruf. Mana yang lebih cocok, yang ramping atau yang tebal?',
+  'apakah perlu saya siapkan versi monokrom juga untuk kebutuhan dokumen resmi?',
+  'bagian penutup masih terasa kosong. Boleh saya tambahkan elemen grafis di sana?',
+  'tolong konfirmasi ukuran akhirnya, saya sudah siap ekspor ke beberapa format.',
+]
+
+// Ajakan ke anggota lain.
+const TO_PEER = [
+  'bagian ini sudah saya sesuaikan, tolong dilihat lagi ya.',
+  'saya sudah rapikan jarak antarblok, menurutmu masih perlu diubah?',
+  'tolong bantu cek konsistensi warnanya di halaman berikutnya.',
+  'berkas pendukungnya sudah saya taruh di lampiran, silakan dipakai.',
+  'aku sudah coba dua alternatif, kamu lebih setuju yang mana?',
+]
+
 const mk = () =>
   createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: { persistSession: false },
@@ -115,7 +135,7 @@ const main = async () => {
   let skipped = 0
   let failed = 0
 
-  for (const name of PROJECTS) {
+  for (const [index, name] of PROJECTS.entries()) {
     const project = (projects.data ?? []).find((p) => p.name === name)
     if (!project) {
       console.log(`  lewati: project "${name}" tidak ditemukan`)
@@ -154,18 +174,18 @@ const main = async () => {
     }
 
     // Satu komentar review dari anggota pertama.
-    const plans = [{ author: people[0], body: BODIES[inserted % BODIES.length] }]
+    const plans = [{ author: people[0], body: BODIES[index % BODIES.length] }]
 
     // Mention ke PM: sumber isi tab "I got a mention" milik PM.
     if (people[1]) {
       plans.push({
         author: people[1],
-        body: `@${PM.name} mohon dicek apakah versi ini sudah bisa dipakai untuk presentasi klien.`,
+        body: `@${PM.name} ${TO_PM[index % TO_PM.length]}`,
       })
       // Mention antaranggot: memastikan anggota lain juga punya isi tab Mention.
       plans.push({
         author: people[1],
-        body: `@${people[0].name} bagian ini sudah saya sesuaikan, tolong dilihat lagi ya.`,
+        body: `@${people[0].name} ${TO_PEER[index % TO_PEER.length]}`,
       })
     }
 
