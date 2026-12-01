@@ -153,6 +153,14 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-01** – **Scrollbar panel notifikasi selalu terlihat.** Windows 11 memakai scrollbar
+  "overlay" yang hanya muncul saat digulir, sehingga tidak ada petunjuk bahwa daftar notifikasi
+  masih berlanjut di bawah. Utility baru `scrollbar-visible` (`app/globals.css`) dipakai pada kolom
+  "Sort by Board" dan area daftar notifikasi: 10px, thumb membulat abu-abu, track transparan.
+  Catatan teknis: menyetel `scrollbar-width`/`scrollbar-color` membuat Chromium mengabaikan
+  `::-webkit-scrollbar` dan kembali ke scrollbar bawaan sistem (15px, berpanah), jadi versi akhir
+  hanya memakai pseudo-element.
+
 - **2026-12-01** – **Empat tab notifikasi diperiksa dan diperbaiki.** Hasil audit: keempat tab
   memang merender, tetapi tiga di antaranya tidak berfungsi sesuai namanya.
   1. **All Notification** menampilkan komentar pengguna itu sendiri — saat login sebagai PM,
