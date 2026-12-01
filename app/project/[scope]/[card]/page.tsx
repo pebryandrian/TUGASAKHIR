@@ -2403,6 +2403,8 @@ export default function ProjectDetailPage() {
   const [attachmentBusy, setAttachmentBusy] = useState(false)
   const [commentSearch, setCommentSearch] = useState('')
   const [showCommentSearch, setShowCommentSearch] = useState(false)
+  const [showCommentMention, setShowCommentMention] = useState(false)
+  const commentInputRef = useRef<HTMLTextAreaElement | null>(null)
 
   const openTaskDetail = (groupId: string, taskId: string) => {
     setDetailTask({ groupId, taskId })
@@ -3758,6 +3760,36 @@ export default function ProjectDetailPage() {
     })
     commitBlocksChange(updated)
     setShowMentionMenu(false)
+  }
+
+  // Mention pada KOLOM KOMENTAR. Tab "I got a mention" membaca tabel `comments`,
+  // sedangkan tombol @ di atas menyisipkan teks ke blok dokumen (tabel `docs`)
+  // sehingga tidak pernah muncul sebagai notifikasi. Karena itu komentar butuh
+  // tombol mention sendiri. Teks disisipkan pada posisi kursor.
+  const insertCommentMention = (member: (typeof members)[0]) => {
+    const token = `@${member.name} `
+    const el = commentInputRef.current
+    setShowCommentMention(false)
+
+    if (!el) {
+      setDetailComment((v) => (v ? `${v} ${token}` : token))
+      return
+    }
+
+    const start = el.selectionStart ?? el.value.length
+    const end = el.selectionEnd ?? el.value.length
+    const before = el.value.slice(0, start)
+    const after = el.value.slice(end)
+    const prefix = before.length > 0 && !/\s$/.test(before) ? ' ' : ''
+    const inserted = `${prefix}${token}`
+    setDetailComment(`${before}${inserted}${after}`)
+
+    // Kembalikan fokus + posisi kursor setelah React menulis nilai baru.
+    requestAnimationFrame(() => {
+      const caret = before.length + inserted.length
+      el.focus()
+      el.setSelectionRange(caret, caret)
+    })
   }
 
   const insertNewBlock = (type: BlockType) => {
@@ -8423,6 +8455,7 @@ export default function ProjectDetailPage() {
                   <div className="p-4 shrink-0">
                     <div className="rounded-xl border border-[#2a2c32] bg-[#141518] p-3">
                       <textarea
+                        ref={commentInputRef}
                         value={detailComment}
                         onChange={(e) => setDetailComment(e.target.value)}
                         onKeyDown={(e) => {
@@ -8459,6 +8492,61 @@ export default function ProjectDetailPage() {
                           >
                             <Smile size={16} className="hover:text-white transition" />
                           </button>
+
+                          {/* Mention anggota: sumber data tab "I got a mention". */}
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() => setShowCommentMention((v) => !v)}
+                              className="cursor-pointer"
+                              title="Mention member (@)"
+                              aria-label="Mention member"
+                              aria-expanded={showCommentMention}
+                            >
+                              <AtSign size={16} className="hover:text-white transition" />
+                            </button>
+
+                            {showCommentMention && (
+                              <>
+                                <div
+                                  className="fixed inset-0 z-20"
+                                  onClick={() => setShowCommentMention(false)}
+                                />
+                                <div className="absolute bottom-full left-0 mb-2 w-60 max-h-64 overflow-y-auto bg-[#1a1b1f] border border-neutral-700/80 rounded-xl shadow-2xl py-1.5 z-30">
+                                  <div className="px-3 py-1.5 text-[10px] font-bold text-neutral-400 uppercase tracking-wider border-b border-neutral-800">
+                                    Mention Member
+                                  </div>
+                                  <div className="p-1 space-y-0.5">
+                                    {members.length === 0 && (
+                                      <p className="px-2.5 py-2 text-[11px] text-neutral-500">
+                                        Belum ada anggota di project ini.
+                                      </p>
+                                    )}
+                                    {members.map((member) => (
+                                      <button
+                                        key={member.id}
+                                        type="button"
+                                        onClick={() => insertCommentMention(member)}
+                                        className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs text-neutral-200 hover:bg-neutral-800 transition cursor-pointer"
+                                      >
+                                        <div className="w-6 h-6 rounded-full overflow-hidden border border-neutral-700 shrink-0">
+                                          <PersonAvatar name={member.name} avatar={member.avatar} size={24} />
+                                        </div>
+                                        <div className="overflow-hidden">
+                                          <p className="font-semibold text-xs leading-none truncate">
+                                            {member.name}
+                                          </p>
+                                          <p className="text-[10px] text-neutral-500 mt-0.5 truncate">
+                                            {member.role}
+                                          </p>
+                                        </div>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </>
+                            )}
+                          </div>
                         </div>
                         <button
                           type="button"

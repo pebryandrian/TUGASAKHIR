@@ -139,7 +139,18 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
   const visible = useMemo(
     () =>
       items.filter((i) => {
-        if (tab === 'mention' && (!myName || !i.body.includes(`@${myName}`))) return false
+        if (tab === 'mention') {
+          // Tombol @ menyisipkan nama lengkap ("@Hasna Sakinah"), tetapi orang
+          // biasa mengetik nama depan ("@Hasna"). Keduanya harus cocok, dan
+          // pencocokan tidak boleh peka huruf besar/kecil.
+          const body = i.body.toLowerCase()
+          const full = myName.trim().toLowerCase()
+          const first = full.split(/\s+/)[0] ?? ''
+          const mentioned =
+            (full.length > 0 && body.includes(`@${full}`)) ||
+            (first.length > 0 && body.includes(`@${first}`))
+          if (!mentioned) return false
+        }
         if (tab === 'bookmarked' && !bookmarks.includes(i.id)) return false
         if (board && i.board !== board) return false
         if (unreadOnly && seenAt && i.created_at <= seenAt) return false
