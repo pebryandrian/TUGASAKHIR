@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { AtSign, Bookmark, ChevronDown, ChevronRight, Loader2, Reply, ThumbsUp, UserPlus, X } from 'lucide-react'
 import {
   addComment,
@@ -13,6 +14,7 @@ import {
   type InvitationItem,
   type NotificationItem,
 } from '@/lib/db'
+import { slugify } from '@/lib/utils'
 
 const STORE_KEY = 'invisual.notifications'
 
@@ -349,6 +351,10 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                 {visible.map((item) => {
                   const crumbs = [item.scope, item.group_title, item.task_title].filter(Boolean)
                   const marked = bookmarks.includes(item.id)
+                  const taskHref =
+                    item.scope && item.board
+                      ? `/project/${slugify(item.scope)}/${slugify(item.board)}`
+                      : null
                   return (
                     <article
                       key={item.id}
@@ -373,14 +379,33 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                           </button>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 mt-3 text-sm text-neutral-400">
-                          {crumbs.map((c, i) => (
-                            <span key={`${item.id}-${c}-${i}`} className="flex items-center gap-2">
-                              {i > 0 && <ChevronRight size={14} className="text-neutral-600" />}
-                              <span className={i === crumbs.length - 1 ? 'text-neutral-200' : ''}>{c}</span>
+                        {taskHref ? (
+                          <Link
+                            href={taskHref}
+                            onClick={onClose}
+                            title="Buka task di board"
+                            className="group flex flex-wrap items-center gap-2 mt-3 text-sm text-neutral-400 hover:text-neutral-200 transition cursor-pointer"
+                          >
+                            {crumbs.map((c, i) => (
+                              <span key={`${item.id}-${c}-${i}`} className="flex items-center gap-2">
+                                {i > 0 && <ChevronRight size={14} className="text-neutral-600" />}
+                                <span className={i === crumbs.length - 1 ? 'text-neutral-200' : ''}>{c}</span>
+                              </span>
+                            ))}
+                            <span className="text-[11px] font-semibold text-blue-400 opacity-0 group-hover:opacity-100 transition">
+                              Buka →
                             </span>
-                          ))}
-                        </div>
+                          </Link>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2 mt-3 text-sm text-neutral-400">
+                            {crumbs.map((c, i) => (
+                              <span key={`${item.id}-${c}-${i}`} className="flex items-center gap-2">
+                                {i > 0 && <ChevronRight size={14} className="text-neutral-600" />}
+                                <span className={i === crumbs.length - 1 ? 'text-neutral-200' : ''}>{c}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         <p className="mt-4 text-sm text-neutral-200 whitespace-pre-wrap">{item.body}</p>
                       </div>
@@ -395,15 +420,20 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                           Like
                           {item.likes > 0 && <span className="text-xs text-neutral-500">{item.likes}</span>}
                         </button>
-                        <span className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById(`reply-${item.id}`)?.focus()}
+                          className="flex items-center gap-2 hover:text-white transition cursor-pointer"
+                        >
                           <Reply size={15} strokeWidth={1.8} />
                           Reply
-                        </span>
+                        </button>
                       </div>
 
                       <div className="border-t border-neutral-800/90 px-5 py-4 flex items-center gap-3">
                         <Avatar name="Me" src={null} size={36} />
                         <input
+                          id={`reply-${item.id}`}
                           value={drafts[item.id] || ''}
                           onChange={(e) => setDrafts((d) => ({ ...d, [item.id]: e.target.value }))}
                           onKeyDown={(e) => {
