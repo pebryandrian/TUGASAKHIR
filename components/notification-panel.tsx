@@ -57,7 +57,17 @@ function Avatar({ name, src, size = 40 }: { name: string; src: string | null; si
   )
 }
 
-export function NotificationPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NotificationPanel({
+  open,
+  onClose,
+  onInvitationsChanged,
+}: {
+  open: boolean
+  onClose: () => void
+  // Dipanggil setelah undangan diterima/ditolak supaya daftar project di Home
+  // dan badge lonceng ikut diperbarui tanpa perlu memuat ulang halaman.
+  onInvitationsChanged?: () => void
+}) {
   const [tab, setTab] = useState<Tab>('all')
   const [board, setBoard] = useState<string | null>(null)
   const [unreadOnly, setUnreadOnly] = useState(false)
@@ -108,6 +118,7 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
           ? 'Undangan diterima. Project sekarang muncul di halaman Home.'
           : 'Undangan ditolak.',
       )
+      onInvitationsChanged?.()
     } catch (e: any) {
       setNotice(e?.message || 'Gagal memproses undangan.')
     } finally {

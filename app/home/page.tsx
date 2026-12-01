@@ -2091,7 +2091,13 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <NotificationPanel open={showNotifications} onClose={() => setShowNotifications(false)} />
+      <NotificationPanel
+        open={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        onInvitationsChanged={() => {
+          void refreshProjects()
+        }}
+      />
     </div>
   )
 }
