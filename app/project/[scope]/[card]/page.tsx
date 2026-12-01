@@ -4913,19 +4913,22 @@ export default function ProjectDetailPage() {
                           : 'Board ini masih kosong. Isi dengan contoh tugas atau buat grup sendiri.'}
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleFillTemplate}
-                          disabled={fillingTemplate || !projectId}
-                          className="inline-flex items-center gap-1.5 h-8 px-4 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition cursor-pointer"
-                        >
-                          {fillingTemplate ? (
-                            <Loader2 size={14} className="animate-spin" />
-                          ) : (
-                            <Sparkles size={14} />
-                          )}
-                          <span>{fillingTemplate ? 'Mengisi…' : 'Isi contoh tugas'}</span>
-                        </button>
+                        {/* Mengisi contoh membuat grup + tugas, jadi hanya PM (UC-03). */}
+                        {can.createTasks && (
+                          <button
+                            type="button"
+                            onClick={handleFillTemplate}
+                            disabled={fillingTemplate || !projectId}
+                            className="inline-flex items-center gap-1.5 h-8 px-4 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition cursor-pointer"
+                          >
+                            {fillingTemplate ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Sparkles size={14} />
+                            )}
+                            <span>{fillingTemplate ? 'Mengisi…' : 'Isi contoh tugas'}</span>
+                          </button>
+                        )}
                         {can.manageGroups && (
                           <button
                             type="button"
