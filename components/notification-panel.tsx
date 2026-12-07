@@ -2,18 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
-import { AtSign, Bookmark, ChevronDown, ChevronRight, Loader2, Reply, ThumbsUp, X } from 'lucide-react'
+import Link from 'next/link'
+import { AtSign, Bookmark, ChevronDown, ChevronRight, Loader2, Reply, ThumbsUp, UserPlus, X } from 'lucide-react'
 import {
   addComment,
   getSessionProfile,
   likeComment,
+  listMyInvitations,
   listNotifications,
+  respondToInvitation,
+  type InvitationItem,
   type NotificationItem,
 } from '@/lib/db'
+import { slugify } from '@/lib/utils'
 
 const STORE_KEY = 'invisual.notifications'
 
-type Tab = 'all' | 'mention' | 'bookmarked'
+type Tab = 'all' | 'invitation' | 'mention' | 'bookmarked'
 
 // Baca/tulis preferensi lokal (bookmark + waktu terakhir panel dibuka).
 function readStore(): { bookmarks: string[]; seenAt: string } {
@@ -27,6 +32,8 @@ function readStore(): { bookmarks: string[]; seenAt: string } {
 
 function relativeTime(iso: string): string {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  // "0m" terbaca seperti kesalahan; kurang dari satu menit cukup "baru saja".
+  if (minutes < 1) return 'baru saja'
   if (minutes < 60) return `${minutes}m`
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h`
   return `${Math.floor(minutes / 1440)}d`
@@ -50,14 +57,27 @@ function Avatar({ name, src, size = 40 }: { name: string; src: string | null; si
   )
 }
 
-export function NotificationPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NotificationPanel({
+  open,
+  onClose,
+  onInvitationsChanged,
+}: {
+  open: boolean
+  onClose: () => void
+  // Dipanggil setelah undangan diterima/ditolak supaya daftar project di Home
+  // dan badge lonceng ikut diperbarui tanpa perlu memuat ulang halaman.
+  onInvitationsChanged?: () => void
+}) {
   const [tab, setTab] = useState<Tab>('all')
   const [board, setBoard] = useState<string | null>(null)
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [items, setItems] = useState<NotificationItem[]>([])
+  const [invitations, setInvitations] = useState<InvitationItem[]>([])
+  const [responding, setResponding] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
   const [myName, setMyName] = useState('')
+  const [myAvatar, setMyAvatar] = useState<string | null>(null)
   const [bookmarks, setBookmarks] = useState<string[]>([])
   const [seenAt, setSeenAt] = useState('')
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -71,14 +91,40 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
     setSeenAt(store.seenAt)
     setNotice('')
     setLoading(true)
-    Promise.all([listNotifications(), getSessionProfile().catch(() => null)])
-      .then(([rows, profile]) => {
+    Promise.all([
+      listNotifications(),
+      getSessionProfile().catch(() => null),
+      listMyInvitations().catch(() => [] as InvitationItem[]),
+    ])
+      .then(([rows, profile, invites]) => {
         setItems(rows)
         setMyName(profile?.name ?? '')
+        setMyAvatar(profile?.avatar_url ?? null)
+        setInvitations(invites)
       })
       .catch((e) => setNotice(e?.message || 'Gagal memuat notifikasi.'))
       .finally(() => setLoading(false))
   }, [open])
+
+  // Terima / tolak undangan dari Project Manager.
+  const onRespondInvitation = async (projectId: string, accept: boolean) => {
+    setResponding(projectId)
+    setNotice('')
+    try {
+      await respondToInvitation(projectId, accept)
+      setInvitations((prev) => prev.filter((i) => i.project_id !== projectId))
+      setNotice(
+        accept
+          ? 'Undangan diterima. Project sekarang muncul di halaman Home.'
+          : 'Undangan ditolak.',
+      )
+      onInvitationsChanged?.()
+    } catch (e: any) {
+      setNotice(e?.message || 'Gagal memproses undangan.')
+    } finally {
+      setResponding(null)
+    }
+  }
 
   // Tandai sudah dibaca saat panel ditutup, bukan saat dibuka.
   useEffect(() => {
@@ -110,7 +156,18 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
   const visible = useMemo(
     () =>
       items.filter((i) => {
-        if (tab === 'mention' && (!myName || !i.body.includes(`@${myName}`))) return false
+        if (tab === 'mention') {
+          // Tombol @ menyisipkan nama lengkap ("@Hasna Sakinah"), tetapi orang
+          // biasa mengetik nama depan ("@Hasna"). Keduanya harus cocok, dan
+          // pencocokan tidak boleh peka huruf besar/kecil.
+          const body = i.body.toLowerCase()
+          const full = myName.trim().toLowerCase()
+          const first = full.split(/\s+/)[0] ?? ''
+          const mentioned =
+            (full.length > 0 && body.includes(`@${full}`)) ||
+            (first.length > 0 && body.includes(`@${first}`))
+          if (!mentioned) return false
+        }
         if (tab === 'bookmarked' && !bookmarks.includes(i.id)) return false
         if (board && i.board !== board) return false
         if (unreadOnly && seenAt && i.created_at <= seenAt) return false
@@ -167,6 +224,19 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
             <button type="button" className={tabClass('all')} onClick={() => setTab('all')}>
               All Notification
             </button>
+            <button
+              type="button"
+              className={tabClass('invitation')}
+              onClick={() => setTab('invitation')}
+            >
+              <UserPlus size={15} strokeWidth={1.8} />
+              Undangan
+              {invitations.length > 0 && (
+                <span className="ml-1 rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold leading-none">
+                  {invitations.length}
+                </span>
+              )}
+            </button>
             <button type="button" className={tabClass('mention')} onClick={() => setTab('mention')}>
               <AtSign size={15} strokeWidth={1.8} />
               I got a mention
@@ -187,7 +257,7 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
         </header>
 
         <div className="flex-1 flex overflow-hidden">
-          <aside className="w-64 shrink-0 border-r border-neutral-800/80 p-6 overflow-y-auto">
+          <aside className="w-64 shrink-0 border-r border-neutral-800/80 p-6 overflow-y-auto scrollbar-visible">
             <p className="text-base font-semibold text-neutral-100 mb-3">Sort by Board</p>
             <div className="space-y-1">
               {[null, ...boards].map((b) => (
@@ -207,7 +277,76 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
             </div>
           </aside>
 
-          <main className="flex-1 overflow-y-auto p-8">
+          <main className="flex-1 overflow-y-auto p-8 scrollbar-visible">
+            {notice && <p className="mb-4 text-xs text-red-400">{notice}</p>}
+
+            {tab === 'invitation' ? (
+              loading ? (
+                <p className="flex items-center gap-2 text-sm text-neutral-400">
+                  <Loader2 size={16} className="animate-spin" /> Memuat…
+                </p>
+              ) : invitations.length === 0 ? (
+                <p className="text-sm text-neutral-500">Tidak ada undangan yang menunggu.</p>
+              ) : (
+                <div className="space-y-4 max-w-4xl">
+                  {invitations.map((inv) => (
+                    <article
+                      key={inv.project_id}
+                      className="bg-[#1a1b1f] border border-blue-500/30 rounded-2xl p-5"
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className="w-9 h-9 rounded-lg bg-blue-600/15 text-blue-400 flex items-center justify-center shrink-0">
+                          <UserPlus size={17} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-neutral-200">
+                            <span className="font-semibold text-white">
+                              {inv.invited_by_name ?? 'Project Manager'}
+                            </span>{' '}
+                            mengundang Anda ke project{' '}
+                            <span className="font-semibold text-white">
+                              {inv.project_scope ? `${inv.project_scope} / ` : ''}
+                              {inv.project_name}
+                            </span>{' '}
+                            sebagai{' '}
+                            <span className="font-semibold text-blue-300">
+                              {inv.role === 'project_manager' ? 'Project Manager' : 'Member'}
+                            </span>
+                            .
+                          </p>
+                          <p className="text-[11px] text-neutral-500 mt-1">
+                            {(() => {
+                              const when = relativeTime(inv.invited_at)
+                              return when === 'baru saja' ? when : `${when} lalu`
+                            })()}
+                          </p>
+
+                          <div className="flex items-center gap-2 mt-4">
+                            <button
+                              type="button"
+                              onClick={() => onRespondInvitation(inv.project_id, true)}
+                              disabled={responding === inv.project_id}
+                              className="h-8 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-xs font-semibold text-white transition cursor-pointer"
+                            >
+                              {responding === inv.project_id ? 'Memproses…' : 'Terima'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRespondInvitation(inv.project_id, false)}
+                              disabled={responding === inv.project_id}
+                              className="h-8 px-4 rounded-lg bg-neutral-800 hover:bg-neutral-700 disabled:opacity-60 text-xs font-semibold text-neutral-300 transition cursor-pointer"
+                            >
+                              Tolak
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )
+            ) : (
+            <>
             <button
               type="button"
               onClick={() => setUnreadOnly((v) => !v)}
@@ -216,8 +355,6 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
               {unreadOnly ? 'Show All notification' : 'Show Unread notification'}
               <ChevronDown size={16} className={`transition-transform ${unreadOnly ? 'rotate-180' : ''}`} />
             </button>
-
-            {notice && <p className="mb-4 text-xs text-red-400">{notice}</p>}
 
             {loading ? (
               <p className="flex items-center gap-2 text-sm text-neutral-400">
@@ -232,6 +369,10 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                 {visible.map((item) => {
                   const crumbs = [item.scope, item.group_title, item.task_title].filter(Boolean)
                   const marked = bookmarks.includes(item.id)
+                  const taskHref =
+                    item.scope && item.board
+                      ? `/project/${slugify(item.scope)}/${slugify(item.board)}`
+                      : null
                   return (
                     <article
                       key={item.id}
@@ -256,14 +397,33 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                           </button>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 mt-3 text-sm text-neutral-400">
-                          {crumbs.map((c, i) => (
-                            <span key={`${item.id}-${c}-${i}`} className="flex items-center gap-2">
-                              {i > 0 && <ChevronRight size={14} className="text-neutral-600" />}
-                              <span className={i === crumbs.length - 1 ? 'text-neutral-200' : ''}>{c}</span>
+                        {taskHref ? (
+                          <Link
+                            href={taskHref}
+                            onClick={onClose}
+                            title="Buka task di board"
+                            className="group flex flex-wrap items-center gap-2 mt-3 text-sm text-neutral-400 hover:text-neutral-200 transition cursor-pointer"
+                          >
+                            {crumbs.map((c, i) => (
+                              <span key={`${item.id}-${c}-${i}`} className="flex items-center gap-2">
+                                {i > 0 && <ChevronRight size={14} className="text-neutral-600" />}
+                                <span className={i === crumbs.length - 1 ? 'text-neutral-200' : ''}>{c}</span>
+                              </span>
+                            ))}
+                            <span className="text-[11px] font-semibold text-blue-400 opacity-0 group-hover:opacity-100 transition">
+                              Buka →
                             </span>
-                          ))}
-                        </div>
+                          </Link>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2 mt-3 text-sm text-neutral-400">
+                            {crumbs.map((c, i) => (
+                              <span key={`${item.id}-${c}-${i}`} className="flex items-center gap-2">
+                                {i > 0 && <ChevronRight size={14} className="text-neutral-600" />}
+                                <span className={i === crumbs.length - 1 ? 'text-neutral-200' : ''}>{c}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         <p className="mt-4 text-sm text-neutral-200 whitespace-pre-wrap">{item.body}</p>
                       </div>
@@ -278,15 +438,20 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                           Like
                           {item.likes > 0 && <span className="text-xs text-neutral-500">{item.likes}</span>}
                         </button>
-                        <span className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById(`reply-${item.id}`)?.focus()}
+                          className="flex items-center gap-2 hover:text-white transition cursor-pointer"
+                        >
                           <Reply size={15} strokeWidth={1.8} />
                           Reply
-                        </span>
+                        </button>
                       </div>
 
                       <div className="border-t border-neutral-800/90 px-5 py-4 flex items-center gap-3">
-                        <Avatar name="Me" src={null} size={36} />
+                        <Avatar name={myName || 'Saya'} src={myAvatar} size={36} />
                         <input
+                          id={`reply-${item.id}`}
                           value={drafts[item.id] || ''}
                           onChange={(e) => setDrafts((d) => ({ ...d, [item.id]: e.target.value }))}
                           onKeyDown={(e) => {
@@ -310,6 +475,8 @@ export function NotificationPanel({ open, onClose }: { open: boolean; onClose: (
                   )
                 })}
               </div>
+            )}
+            </>
             )}
           </main>
         </div>

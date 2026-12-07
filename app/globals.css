@@ -46,3 +46,40 @@
     display: none;
   }
 }
+
+/* Scrollbar yang SELALU terlihat.
+   Scrollbar bawaan Windows 11 memakai gaya "overlay": hanya muncul sesaat saat
+   digulir lalu menghilang, sehingga isi yang terpotong di bawah tidak terlihat
+   bahwa masih ada lagi. Panel notifikasi memakai batang gulir tetap ini.
+
+   Sengaja HANYA memakai pseudo-element `::-webkit-scrollbar` (tanpa
+   `scrollbar-width` / `scrollbar-color`). Bila salah satu properti standar itu
+   disetel, Chromium mengabaikan `::-webkit-scrollbar` dan kembali memakai
+   scrollbar bawaan sistem yang berpanah dan lebih lebar. Gaya ini dipakai
+   Chromium/Edge; peramban lain memakai scrollbar bawaannya yang juga terlihat. */
+@utility scrollbar-visible {
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #6b6b76;
+    border-radius: 9999px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: #9a9aa4;
+    background-clip: padding-box;
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
