@@ -195,6 +195,10 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
   seluruh schema (bukan `public.attachments` langsung), karena skema awal aplikasi dibuat manual
   di SQL Editor sehingga tidak selalu berada di `public`; bila tabelnya tidak ada sama sekali,
   migrasi berhenti dengan pesan agar memeriksa project Supabase yang dibuka.
+  `20261204000000_restrict_member_deletes.sql` **wajib dijalankan ulang**: versi pertamanya
+  hanya menghapus policy DELETE, sedangkan policy bawaan `comments`/`subtasks` bertipe `ALL`
+  sehingga SELECT/INSERT/UPDATE ikut terhapus dan kedua tabel menjadi tidak terbaca. Versi
+  terbaru membuat ulang seluruh policy (baca, tulis, like/centang, hapus) dan idempoten.
   Catatan: mengubah isi tab Doc oleh Member **dibiarkan** karena Doc bersifat kolaboratif
   (tidak diatur sebagai hak PM di skripsi).
 
