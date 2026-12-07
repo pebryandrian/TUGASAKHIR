@@ -1203,6 +1203,7 @@ export default function DashboardPage() {
                 }}
                 canManage={canCreate}
                 emptyLabel={projects.length > 0 ? 'Semua project' : 'Belum ada workspace'}
+                noSelectionLabel="Semua project"
               />
             </div>
 
