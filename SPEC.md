@@ -191,6 +191,10 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
   mode kompatibilitas `link:`), `20261203000000_invitation_project_name.sql` (RPC nama project
   undangan — tanpa ini kartu undangan berbunyi "ke project Project"), dan
   `20261204000000_restrict_member_deletes.sql`.
+  Catatan migrasi: `20261127000000_attachment_links.sql` kini mencari tabel `attachments` di
+  seluruh schema (bukan `public.attachments` langsung), karena skema awal aplikasi dibuat manual
+  di SQL Editor sehingga tidak selalu berada di `public`; bila tabelnya tidak ada sama sekali,
+  migrasi berhenti dengan pesan agar memeriksa project Supabase yang dibuka.
   Catatan: mengubah isi tab Doc oleh Member **dibiarkan** karena Doc bersifat kolaboratif
   (tidak diatur sebagai hak PM di skripsi).
 
