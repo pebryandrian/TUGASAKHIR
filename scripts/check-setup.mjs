@@ -119,17 +119,58 @@ for (const [bucket, path, fix] of buckets) {
   ok(`bucket ${bucket}`, 'unggah + hapus berhasil')
 }
 
-console.log('\n4) Migrasi keamanan terbaru')
-const rls = await db.from('comments').select('id, author_id').limit(1)
-if (rls.error) {
-  bad('baca comments', 'supabase/migrations/20261204000000_restrict_member_deletes.sql', rls.error.message)
+console.log('\n4) Policy komentar & subtask')
+// Policy tidak bisa dibaca lewat API (pg_policies hanya untuk service role), jadi
+// diuji secara fungsional: baca, tambah, lalu hapus lagi. Ini menangkap kasus
+// nyata saat policy SELECT/INSERT ikut terhapus sehingga kedua tabel mati.
+const FIX_DELETES = 'supabase/migrations/20261204000000_restrict_member_deletes.sql'
+const { data: anyTask } = await db.from('tasks').select('id').limit(1).maybeSingle()
+
+if (!anyTask) {
+  console.log('  LEWATI tidak ada tugas untuk diuji (buat satu tugas dulu)')
 } else {
-  // Policy tidak bisa dibaca lewat API; cukup pastikan tabel tetap terbaca dan
-  // ingatkan agar migrasi dijalankan. Uji izin dilakukan terpisah.
-  ok('comments terbaca (policy hapus diverifikasi manual)')
-  console.log(
-    '        pastikan sudah menjalankan: supabase/migrations/20261204000000_restrict_member_deletes.sql',
-  )
+  const readC = await db.from('comments').select('id').limit(1)
+  if (readC.error) bad('baca comments', FIX_DELETES, readC.error.message)
+  else ok('baca comments')
+
+  const readS = await db.from('subtasks').select('id').limit(1)
+  if (readS.error) bad('baca subtasks', FIX_DELETES, readS.error.message)
+  else ok('baca subtasks')
+
+  const newComment = await db
+    .from('comments')
+    .insert({ task_id: anyTask.id, body: 'check-setup: uji tulis', author_id: uid })
+    .select('id')
+    .maybeSingle()
+  if (newComment.error) {
+    bad('tambah komentar', FIX_DELETES, newComment.error.message)
+  } else {
+    ok('tambah komentar')
+    // Penulis selalu boleh menghapus komentarnya sendiri.
+    const del = await db.from('comments').delete().eq('id', newComment.data.id).select('id')
+    if (del.error) bad('hapus komentar sendiri', FIX_DELETES, del.error.message)
+    else ok('hapus komentar sendiri')
+  }
+
+  const newSub = await db
+    .from('subtasks')
+    .insert({ task_id: anyTask.id, text: 'check-setup: uji tulis', position: 999 })
+    .select('id')
+    .maybeSingle()
+  if (newSub.error) {
+    bad('tambah subtask', FIX_DELETES, newSub.error.message)
+  } else {
+    ok('tambah subtask')
+    // Hanya PM yang boleh menghapus subtask; akun non-PM wajar ditolak.
+    const del = await db.from('subtasks').delete().eq('id', newSub.data.id).select('id')
+    if (del.error) {
+      console.log(
+        '        (hapus subtask ditolak — wajar bila akun ini bukan Project Manager; hapus manual bila perlu)',
+      )
+    } else {
+      ok('hapus subtask (akun ini Project Manager)')
+    }
+  }
 }
 
 await db.auth.signOut()
