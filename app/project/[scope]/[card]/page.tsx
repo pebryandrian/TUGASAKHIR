@@ -271,6 +271,151 @@ function PriorityMenu({
   )
 }
 
+// Pemilih tanggal kalender untuk sel tanggal Main Table dan baris Dates pada
+// panel detail tugas. Sebelumnya kedua tempat itu memakai daftar tanggal tetap
+// ("Mar 28, 2025" … "Apr 02, 2025"), sehingga tenggat tugas lama tidak bisa
+// diubah ke tanggal sebenarnya. Komponen ini memakai kalender yang sama dengan
+// modal New Item (bulan + tahun + grid hari), hanya tanpa input jam.
+function CalendarPicker({
+  value,
+  onSelect,
+}: {
+  /** Nilai tersimpan, mis. "Dec 15, 2026" (boleh kosong). */
+  value: string
+  onSelect: (formatted: string) => void
+}) {
+  const initial = value ? new Date(value) : null
+  const valid = initial && !Number.isNaN(+initial) ? initial : new Date()
+
+  const [month, setMonth] = useState(valid.getMonth())
+  const [year, setYear] = useState(valid.getFullYear())
+  const [day, setDay] = useState(valid.getDate())
+
+  const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const daysInPrevMonth = new Date(year, month, 0).getDate()
+
+  const cells: { day: number; current: boolean }[] = []
+  for (let i = firstDayOffset - 1; i >= 0; i--) {
+    cells.push({ day: daysInPrevMonth - i, current: false })
+  }
+  for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, current: true })
+  const remainder = cells.length % 7
+  if (remainder !== 0) {
+    for (let d = 1; d <= 7 - remainder; d++) cells.push({ day: d, current: false })
+  }
+
+  const shiftMonth = (delta: number) => {
+    const next = new Date(year, month + delta, 1)
+    setMonth(next.getMonth())
+    setYear(next.getFullYear())
+  }
+
+  return (
+    <div className="w-64">
+      <div className="flex items-center justify-between mb-2.5 gap-1">
+        <button
+          type="button"
+          onClick={() => shiftMonth(-1)}
+          className="p-1 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded transition cursor-pointer"
+          aria-label="Bulan sebelumnya"
+        >
+          <ChevronLeft size={15} />
+        </button>
+
+        <div className="flex items-center gap-1.5">
+          <select
+            value={month}
+            onChange={(e) => setMonth(Number(e.target.value))}
+            aria-label="Bulan"
+            className="bg-[#282a32] text-xs font-semibold text-neutral-200 border border-neutral-700 rounded px-1.5 py-1 outline-none cursor-pointer hover:border-neutral-500 transition"
+          >
+            {MONTH_NAMES.map((name, idx) => (
+              <option key={name} value={idx}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            aria-label="Tahun"
+            className="bg-[#282a32] text-xs font-semibold text-neutral-200 border border-neutral-700 rounded px-1.5 py-1 outline-none cursor-pointer hover:border-neutral-500 transition"
+          >
+            {Array.from({ length: 9 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => shiftMonth(1)}
+          className="p-1 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded transition cursor-pointer"
+          aria-label="Bulan berikutnya"
+        >
+          <ChevronRight size={15} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 text-center text-[10px] font-bold text-neutral-500 mb-1.5">
+        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => (
+          <div key={d}>{d}</div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {cells.map((cell, idx) => {
+          const isSelected = cell.current && cell.day === day
+          return (
+            <button
+              key={`${cell.current ? 'c' : 'p'}-${cell.day}-${idx}`}
+              type="button"
+              disabled={!cell.current}
+              onClick={() => setDay(cell.day)}
+              className={`h-7 rounded-md text-xs font-medium transition flex items-center justify-center ${
+                !cell.current
+                  ? 'text-neutral-600 cursor-not-allowed'
+                  : isSelected
+                    ? 'bg-blue-600 text-white font-bold shadow'
+                    : 'text-neutral-300 hover:bg-[#282a32] hover:text-white cursor-pointer'
+              }`}
+            >
+              {cell.day}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="mt-2.5 pt-2 border-t border-neutral-800 flex items-center justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            const now = new Date()
+            setDay(now.getDate())
+            setMonth(now.getMonth())
+            setYear(now.getFullYear())
+          }}
+          className="text-[11px] text-neutral-400 hover:text-white px-2 py-1 rounded hover:bg-neutral-800 transition cursor-pointer"
+        >
+          Hari ini
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onSelect(`${SHORT_MONTHS[month]} ${String(day).padStart(2, '0')}, ${year}`)
+          }
+          className="h-6 px-3 bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold rounded shadow transition cursor-pointer"
+        >
+          Pilih
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export interface TaskItem {
   id: string
   title: string
@@ -5467,36 +5612,21 @@ export default function ProjectDetailPage() {
                                         {isDatePickerOpen && activeDatePicker && (
                                           <TablePopover
                                             anchor={activeDatePicker}
-                                            width={192}
-                                            estimatedHeight={4 * 30 + 56}
+                                            width={280}
+                                            estimatedHeight={330}
                                             ariaLabel="Pilih tanggal"
                                             onClose={() => setActiveDatePicker(null)}
                                           >
-                                            <div className="px-2 py-1 text-[10px] font-bold text-neutral-400 uppercase tracking-wider border-b border-neutral-800/80 mb-1">
-                                              Select Date
+                                            <div className="px-2 py-1 text-[10px] font-bold text-neutral-400 uppercase tracking-wider border-b border-neutral-800/80 mb-2">
+                                              Pilih Tanggal
                                             </div>
-                                            <div className="space-y-1">
-                                              {['Mar 28, 2025', 'Mar 29, 2025', 'Mar 30, 2025', 'Apr 02, 2025'].map(
-                                                (d) => (
-                                                  <button
-                                                    key={d}
-                                                    type="button"
-                                                    onClick={() => {
-                                                      setTaskDate(group.id, item.id, d)
-                                                      setActiveDatePicker(null)
-                                                    }}
-                                                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs hover:bg-neutral-800 transition cursor-pointer ${
-                                                      item.date === d
-                                                        ? 'bg-blue-600/15 text-blue-400 font-semibold'
-                                                        : 'text-neutral-200'
-                                                    }`}
-                                                  >
-                                                    <span>{d}</span>
-                                                    {item.date === d && <Check size={13} />}
-                                                  </button>
-                                                )
-                                              )}
-                                            </div>
+                                            <CalendarPicker
+                                              value={item.date}
+                                              onSelect={(d) => {
+                                                setTaskDate(group.id, item.id, d)
+                                                setActiveDatePicker(null)
+                                              }}
+                                            />
                                           </TablePopover>
                                         )}
                                       </td>
@@ -7991,24 +8121,14 @@ export default function ProjectDetailPage() {
                       {detailDateOpen && (
                         <>
                           <div className="fixed inset-0 z-10" onClick={() => setDetailDateOpen(false)} />
-                          <div className="absolute left-32 top-9 z-20 w-44 bg-[#1a1b1f] border border-neutral-700/80 rounded-xl shadow-2xl p-2 animate-in fade-in zoom-in-95 duration-100">
-                            {['Mar 28, 2025', 'Mar 29, 2025', 'Mar 30, 2025', 'Apr 02, 2025'].map((d) => (
-                              <button
-                                key={d}
-                                type="button"
-                                onClick={() => {
-                                  setTaskDate(group.id, task.id, d)
-                                  setDetailDateOpen(false)
-                                }}
-                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition cursor-pointer ${
-                                  task.date === d
-                                    ? 'bg-blue-600/15 text-blue-400 font-semibold'
-                                    : 'text-neutral-200 hover:bg-neutral-800'
-                                }`}
-                              >
-                                {d}
-                              </button>
-                            ))}
+                          <div className="absolute left-32 top-9 z-20 w-72 bg-[#1a1b1f] border border-neutral-700/80 rounded-xl shadow-2xl p-3 animate-in fade-in zoom-in-95 duration-100">
+                            <CalendarPicker
+                              value={task.date}
+                              onSelect={(d) => {
+                                setTaskDate(group.id, task.id, d)
+                                setDetailDateOpen(false)
+                              }}
+                            />
                           </div>
                         </>
                       )}
