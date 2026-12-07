@@ -173,7 +173,17 @@ export default function ProfilePage() {
       setPasswordSaved(true)
       setTimeout(() => setPasswordSaved(false), 4000)
     } catch (err) {
-      setPasswordError(err instanceof Error ? err.message : 'Gagal mengubah password.')
+      const raw = err instanceof Error ? err.message : ''
+      // Supabase mengembalikan pesan bahasa Inggris untuk beberapa kasus;
+      // tampilkan versi Indonesia agar bisa ditindaklanjuti pengguna.
+      const translated = /different from the old password/i.test(raw)
+        ? 'Password baru harus berbeda dari password lama.'
+        : /weak password|password should be at least/i.test(raw)
+          ? 'Password terlalu lemah. Gunakan minimal 8 karakter.'
+          : /same password/i.test(raw)
+            ? 'Password baru tidak boleh sama dengan password sebelumnya.'
+            : raw
+      setPasswordError(translated || 'Gagal mengubah password.')
     } finally {
       setSavingPassword(false)
     }

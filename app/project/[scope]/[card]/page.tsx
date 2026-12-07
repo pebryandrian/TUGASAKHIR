@@ -7140,7 +7140,7 @@ export default function ProjectDetailPage() {
                               <Search size={13} className="text-neutral-400 shrink-0" />
                               <input
                                 type="text"
-                                placeholder="Search group"
+                                placeholder="Cari anggota"
                                 value={searchPersonQuery}
                                 onChange={(e) => setSearchPersonQuery(e.target.value)}
                                 autoFocus
