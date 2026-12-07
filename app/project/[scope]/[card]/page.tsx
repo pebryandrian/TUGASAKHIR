@@ -170,14 +170,34 @@ export function getContrastText(hex: string): string {
 }
 
 // Konversi tanggal UI ("Mar 28, 2025") <-> ISO (kolom `date` di Postgres).
+//
+// Penting: konversi harus memakai komponen tanggal LOKAL, bukan
+// `toISOString()`. Tanggal UI dibaca sebagai tengah malam waktu setempat
+// (WIB = UTC+7); `toISOString()` mengubahnya ke UTC sehingga tanggalnya
+// mundur satu hari ("Dec 15, 2026" -> "2026-12-14"). Akibatnya tenggat yang
+// dipilih pengguna tersimpan sehari lebih awal.
 function toISODate(value: string): string | null {
+  if (!value) return null
   const d = new Date(value)
-  return Number.isNaN(+d) ? null : d.toISOString().slice(0, 10)
+  return Number.isNaN(+d) ? null : localISODate(d)
+}
+
+/** Format `YYYY-MM-DD` dari komponen tanggal lokal (bukan UTC). */
+function localISODate(d: Date): string {
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 function fromISODate(value: string | null): string {
   if (!value) return ''
-  const d = new Date(value)
+  // "2026-12-15" diurai manual agar tidak dibaca sebagai UTC (yang akan
+  // bergeser ke tanggal sebelumnya pada zona waktu negatif).
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+  const d = iso
+    ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
+    : new Date(value)
   return Number.isNaN(+d) ? value : `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
 }
 
@@ -710,7 +730,7 @@ function GanttChartView({
   const stamps = rows
     .flatMap((r) => [r.start, r.end])
     .filter((v): v is number => v !== null)
-  const today = startOfDay(new Date().toISOString().slice(0, 10)) as number
+  const today = startOfDay(localISODate(new Date())) as number
 
   const rawMin = stamps.length ? Math.min(...stamps, today) : today
   const rawMax = stamps.length ? Math.max(...stamps, today) : today
@@ -4989,9 +5009,9 @@ export default function ProjectDetailPage() {
                       .filter((n) => !Number.isNaN(n))
                     const groupDateRange = dateTimes.length
                       ? `${fromISODate(
-                          new Date(Math.min(...dateTimes)).toISOString().slice(0, 10),
+                          localISODate(new Date(Math.min(...dateTimes))),
                         )} – ${fromISODate(
-                          new Date(Math.max(...dateTimes)).toISOString().slice(0, 10),
+                          localISODate(new Date(Math.max(...dateTimes))),
                         )}`
                       : ''
                     // Dynamic progress bar: compute per-status counts
