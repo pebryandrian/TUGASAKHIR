@@ -53,6 +53,9 @@ docs         (id, project_id, blocks JSONB, updated_at)         -- isi tab "Doc"
 > memakai 4 status baku tersebut (`initialStatusList`). Fitur tambah label kustom tetap ada sebagai
 > pelengkap, tapi baku default = 4 kolom skripsi.
 
+> **Cek kesiapan database:** `node scripts/check-setup.mjs` melaporkan kolom, fungsi RPC, dan
+> bucket Storage yang belum ada beserta berkas migrasi yang harus dijalankan.
+
 > **Migrasi yang perlu dijalankan manual** (di Supabase → SQL Editor) supaya assignee/status/due
 > date/priority pada baris subtask bisa disimpan: `supabase/migrations/20261113000000_subtask_meta.sql`.
 > Sebelum migrasi dijalankan, kolomnya kosong & edit subtask tidak tersimpan; UI menampilkan
@@ -152,6 +155,44 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 ---
 
 ## 7. Riwayat perubahan
+
+- **2026-12-07** – **Audit menyeluruh: semua fitur dijalankan, 6 temuan diperbaiki.**
+  Pemeriksaan memakai `tsc --noEmit`, `next build`, uji browser otomatis di Edge headless
+  (POV Project Manager **dan** Member), serta uji langsung ke Supabase untuk RLS, skema, dan
+  Storage. Hasil: seluruh fitur F1–F15 berfungsi (autentikasi + proteksi rute, Home/Scope of
+  Work, My Member & Tugas Saya, CRUD proyek/kartu/grup/tugas/subtask, Kanban drag & drop,
+  Calendar month/agenda, Gantt & Chart, Doc + autosave, Files/Notes, komentar, undangan,
+  favorit, arsip, workspace, profil, notifikasi 4 tab, logout). Temuan yang diperbaiki:
+  (a) **Tanggal tugas mundur satu hari** — "Dec 15, 2026" tersimpan `2026-12-14` karena
+  `toISOString()` mengubah tengah malam lokal (WIB) ke UTC. Konversi kini memakai
+  `localISODate()`; berlaku juga untuk rentang tanggal grup, penanda "hari ini" di Gantt, dan
+  `isoOffset()` pada template contoh.
+  (b) **Pemilih tanggal di Main Table dan panel detail hanya berisi 4 tanggal tetap 2025**
+  ("Mar 28/29/30, Apr 02 2025"), sehingga tenggat tugas lama tidak bisa diubah. Diganti
+  komponen `CalendarPicker` (bulan + tahun + grid hari + Hari ini + Pilih) yang sama gayanya
+  dengan modal New Item.
+  (c) **Member bisa menghapus komentar dan subtask milik orang lain** lewat API langsung.
+  Migrasi baru `20261204000000_restrict_member_deletes.sql`: komentar hanya boleh dihapus
+  penulisnya atau PM/pemilik project; subtask hanya PM. Tombol hapus subtask kini disembunyikan
+  untuk Member (`can.deleteTasks`).
+  (d) **Label workspace di halaman Profil menyesatkan** ("Belum ada workspace" padahal
+  dropdown berisi INVISUAL 2026/2027). `WorkspaceSelector` kini membedakan `emptyLabel` dan
+  `noSelectionLabel` ("Semua workspace"); Home tetap "Semua project".
+  (e) **Pesan galat password berbahasa Inggris** diterjemahkan; placeholder dropdown Person
+  pada modal New Item diperbaiki menjadi "Cari anggota".
+  (f) **Skrip baru `scripts/check-setup.mjs`** yang melaporkan kolom/RPC/bucket yang belum ada
+  beserta berkas migrasi yang harus dijalankan (keluar dengan kode 1 bila belum siap).
+  **Sisa pekerjaan manual** (jalankan di Supabase → SQL Editor, lalu `node scripts/check-setup.mjs`
+  sampai "SEMUA SIAP"):
+  `20261114000001_attachments_storage.sql`, `20261114000002_storage_avatars_docs.sql`
+  (bucket `avatars`, `task-attachments`, `project-docs` — tanpa ini unggah foto profil, berkas
+  lampiran, dan gambar/berkas Doc gagal dengan pesan jelas),
+  `20261127000000_attachment_links.sql` (kolom `attachments.url`; tanpa ini tautan disimpan
+  mode kompatibilitas `link:`), `20261203000000_invitation_project_name.sql` (RPC nama project
+  undangan — tanpa ini kartu undangan berbunyi "ke project Project"), dan
+  `20261204000000_restrict_member_deletes.sql`.
+  Catatan: mengubah isi tab Doc oleh Member **dibiarkan** karena Doc bersifat kolaboratif
+  (tidak diatur sebagai hak PM di skripsi).
 
 - **2026-12-01** – **Scrollbar panel notifikasi selalu terlihat.** Windows 11 memakai scrollbar
   "overlay" yang hanya muncul saat digulir, sehingga tidak ada petunjuk bahwa daftar notifikasi
