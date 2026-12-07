@@ -37,7 +37,10 @@ import { WorkspaceSelector } from '@/components/workspace-selector'
 import { NotificationPanel } from '@/components/notification-panel'
 import {
   listRecentProjects,
+  markBoardOpenedFromHome,
+  RETURN_SCOPE_EVENT,
   slugify,
+  takeReturnScope,
   type RecentProject,
 } from '@/lib/utils'
 import { signOut } from '@/lib/auth'
@@ -498,6 +501,43 @@ export default function DashboardPage() {
     setModalSearch('')
     setShowArchived(false)
   }
+
+  // Kembali dari board: tombol panah di header board menitipkan nama scope asal,
+  // lalu Home membuka lagi modal Scope Of Work untuk scope itu. Hasilnya
+  // pengguna mendarat di daftar project yang tadi ia tinggalkan, bukan di bagian
+  // atas beranda.
+  //
+  // Dua jalur dipakai karena halaman Home bisa dipulihkan dari cache router
+  // (komponennya tidak di-mount ulang sehingga efek mount tidak jalan):
+  //   1. event `RETURN_SCOPE_EVENT` — ditangkap listener yang masih terpasang;
+  //   2. titipan sessionStorage — dibaca saat mount.
+  // Titipan hanya dipakai sekali.
+  const openScopeByTitle = useCallback(
+    (title: string | null | undefined) => {
+      if (!title) return
+      const item = scopes.find((s) => s.title.toLowerCase() === title.toLowerCase())
+      if (item) openScopeModal(item)
+    },
+    // openScopeModal hanya mengubah state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scopes],
+  )
+
+  const returnScopeHandled = useRef(false)
+  useEffect(() => {
+    if (returnScopeHandled.current || loading || projects.length === 0) return
+    returnScopeHandled.current = true
+    openScopeByTitle(takeReturnScope())
+  }, [loading, projects.length, openScopeByTitle])
+
+  useEffect(() => {
+    const onReturn = (event: Event) => {
+      const scope = (event as CustomEvent<string>).detail
+      openScopeByTitle(scope)
+    }
+    window.addEventListener(RETURN_SCOPE_EVENT, onReturn)
+    return () => window.removeEventListener(RETURN_SCOPE_EVENT, onReturn)
+  }, [openScopeByTitle])
 
   // Arsipkan / keluarkan proyek dari arsip (khusus Project Manager).
   const handleToggleArchive = async (card: ProjectCard) => {
@@ -1176,6 +1216,12 @@ export default function DashboardPage() {
                       <Link
                         key={f.id}
                         href={`/project/${slugify(f.scope)}/${slugify(f.name)}`}
+                        onClick={() =>
+                          markBoardOpenedFromHome(
+                            `/project/${slugify(f.scope)}/${slugify(f.name)}`,
+                            f.scope ?? '',
+                          )
+                        }
                         className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/40 transition"
                       >
                         <Star size={13} fill="currentColor" className="text-yellow-400 shrink-0" />
@@ -1223,6 +1269,12 @@ export default function DashboardPage() {
                     <Link
                       key={`${r.scope}/${r.card}`}
                       href={`/project/${slugify(r.scope)}/${slugify(r.card)}`}
+                      onClick={() =>
+                        markBoardOpenedFromHome(
+                          `/project/${slugify(r.scope)}/${slugify(r.card)}`,
+                          r.scopeTitle,
+                        )
+                      }
                       className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-neutral-300 hover:text-white hover:bg-neutral-800/40 transition"
                     >
                       <Clock size={13} className="text-neutral-500 shrink-0" />
@@ -1789,11 +1841,13 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={card.id}
-                        onClick={() =>
-                          router.push(
-                            `/project/${slugify(selectedScope.title)}/${slugify(card.name)}`,
-                          )
-                        }
+                        onClick={() => {
+                          const path = `/project/${slugify(selectedScope.title)}/${slugify(card.name)}`
+                          // Tandai asal navigasi agar tombol kembali di board
+                          // dapat membuka lagi daftar project scope ini.
+                          markBoardOpenedFromHome(path, selectedScope.title)
+                          router.push(path)
+                        }}
                         className={`group bg-[#1b1c20] border rounded-xl p-4 hover:border-blue-500/40 hover:shadow-blue-500/5 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col gap-3 ${
                           card.archived
                             ? 'border-amber-500/30 bg-[#1b1a17]'

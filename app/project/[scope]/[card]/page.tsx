@@ -40,7 +40,7 @@ import {
   type Workspace,
   type Priority,
 } from '@/lib/db'
-import { recordRecentProject, slugify } from '@/lib/utils'
+import { recordRecentProject, announceReturnScope, clearReturnScope, takeBoardOrigin, slugify } from '@/lib/utils'
 import { getSubtaskColumns, MISSING_SUBTASK_COLUMNS_MESSAGE, MISSING_BUCKET_MESSAGE } from '@/lib/db'
 import { roleLabel, useProjectPermissions } from '@/lib/permissions'
 import { applyProjectTemplate, pickTemplate } from '@/lib/template'
@@ -1957,6 +1957,32 @@ export default function ProjectDetailPage() {
   // Kolom meta subtask (assignee/status/tenggat/prioritas) ada atau belum di DB.
   const [subtaskColumns, setSubtaskColumns] = useState<Set<string> | null>(null)
 
+  // Tombol panah di header board. Dulu selalu `router.push('/home')`, sehingga
+  // pengguna yang datang dari daftar project sebuah scope (modal Scope Of Work)
+  // terlempar ke bagian atas beranda. Sekarang:
+  //   1. nama scope dititipkan agar Home membuka kembali modal scope tersebut;
+  //   2. bila ada halaman sebelumnya di dalam aplikasi (mis. board lain yang
+  //      dibuka dari panel notifikasi), kembali ke halaman itu;
+  //   3. bila board dibuka langsung dari tautan/refresh, kembali ke Home.
+  const handleBack = () => {
+    // Penanda dari Home: board ini dibuka dengan mengeklik kartu project di
+    // modal Scope Of Work. Kembalikan ke Home lalu buka lagi modal scope itu,
+    // sehingga pengguna mendarat di daftar project yang tadi ia tinggalkan.
+    const origin = takeBoardOrigin()
+    if (origin && typeof window !== 'undefined' && origin.path === window.location.pathname) {
+      announceReturnScope(origin.scope)
+      router.push('/home')
+      return
+    }
+    // Selain itu (dibuka dari panel notifikasi, board lain, atau tautan
+    // langsung) pakai riwayat peramban bila ada; kalau tidak, ke Home.
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.back()
+      return
+    }
+    router.push('/home')
+  }
+
   // Peran pengguna pada project ini (F-13). Menentukan tombol mana yang tampil.
   const permissions = useProjectPermissions(projectId)
   const can = permissions
@@ -1968,6 +1994,10 @@ export default function ProjectDetailPage() {
     setLoadingBoard(true)
     setBoardError('')
     setDocLoaded(false)
+    // Titipan "kembali ke scope" hanya berlaku sekali. Kalau tombol kembali
+    // ternyata mendarat di board lain (mis. dari panel notifikasi), titipan
+    // dibuang agar tidak membuka modal scope yang salah saat Home dibuka nanti.
+    clearReturnScope()
     ;(async () => {
       const project = await findProject(rawScope, rawCard)
       if (!alive) return
@@ -4535,9 +4565,10 @@ export default function ProjectDetailPage() {
             <div className="flex items-center gap-3 mb-6">
               <button
                 type="button"
-                onClick={() => router.push('/home')}
+                onClick={handleBack}
                 className="text-neutral-400 hover:text-white p-1 rounded-lg hover:bg-neutral-800/60 transition cursor-pointer"
-                aria-label="Back to home"
+                aria-label="Kembali"
+                title="Kembali"
               >
                 <ArrowLeft size={20} strokeWidth={2} />
               </button>
