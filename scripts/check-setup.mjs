@@ -89,19 +89,30 @@ if (rpc.error) {
 }
 
 console.log('\n3) Bucket Storage')
-const buckets = [
-  ['avatars', 'supabase/migrations/20261114000002_storage_avatars_docs.sql'],
-  ['task-attachments', 'supabase/migrations/20261114000001_attachments_storage.sql'],
-  ['project-docs', 'supabase/migrations/20261114000002_storage_avatars_docs.sql'],
-]
 const { data: user } = await db.auth.getUser()
-for (const [bucket, fix] of buckets) {
-  const path = `setup-check/${user.user.id}-${Date.now()}.txt`
+const uid = user.user.id
+
+// Path uji harus mengikuti policy tiap bucket:
+//   avatars        -> folder pertama HARUS user id (`<uid>/berkas`), sesuai
+//                     `avatars_insert`; aplikasi juga memakai pola ini.
+//   task-attachments / project-docs -> policy hanya memeriksa bucket_id.
+const buckets = [
+  ['avatars', `${uid}/setup-check-${Date.now()}.txt`, 'supabase/migrations/20261114000002_storage_avatars_docs.sql'],
+  ['task-attachments', `setup-check/${uid}-${Date.now()}.txt`, 'supabase/migrations/20261114000001_attachments_storage.sql'],
+  ['project-docs', `setup-check/${uid}-${Date.now()}.txt`, 'supabase/migrations/20261114000002_storage_avatars_docs.sql'],
+]
+for (const [bucket, path, fix] of buckets) {
   const upload = await db.storage
     .from(bucket)
     .upload(path, new Blob(['ok'], { type: 'text/plain' }), { upsert: true })
   if (upload.error) {
-    bad(`bucket ${bucket}`, fix, upload.error.message)
+    // Bedakan dua penyebab agar tidak salah menuduh migrasi belum dijalankan.
+    const notFound = /bucket not found/i.test(upload.error.message)
+    bad(
+      `bucket ${bucket}`,
+      notFound ? fix : `${fix} (bucket ADA, tetapi policy menolak — periksa policy ${bucket}_* di storage.objects)`,
+      upload.error.message,
+    )
     continue
   }
   await db.storage.from(bucket).remove([path])
