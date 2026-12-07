@@ -40,7 +40,7 @@ import {
   type Workspace,
   type Priority,
 } from '@/lib/db'
-import { recordRecentProject, announceReturnScope, clearReturnScope, takeBoardOrigin, slugify } from '@/lib/utils'
+import { recordRecentProject, cameFromAnotherBoard, homeScopeHref, rememberBoardVisit, takeBoardOrigin, slugify } from '@/lib/utils'
 import { getSubtaskColumns, MISSING_SUBTASK_COLUMNS_MESSAGE, MISSING_BUCKET_MESSAGE } from '@/lib/db'
 import { roleLabel, useProjectPermissions } from '@/lib/permissions'
 import { applyProjectTemplate, pickTemplate } from '@/lib/template'
@@ -1959,27 +1959,27 @@ export default function ProjectDetailPage() {
 
   // Tombol panah di header board. Dulu selalu `router.push('/home')`, sehingga
   // pengguna yang datang dari daftar project sebuah scope (modal Scope Of Work)
-  // terlempar ke bagian atas beranda. Sekarang:
-  //   1. nama scope dititipkan agar Home membuka kembali modal scope tersebut;
-  //   2. bila ada halaman sebelumnya di dalam aplikasi (mis. board lain yang
-  //      dibuka dari panel notifikasi), kembali ke halaman itu;
-  //   3. bila board dibuka langsung dari tautan/refresh, kembali ke Home.
+  // terlempar ke bagian atas beranda. Sekarang arah kembali ditentukan dari asal
+  // navigasi (lihat handleBack).
+  const cameFromBoardRef = useRef(false)
+  const lastBoardPathRef = useRef<string | null>(null)
   const handleBack = () => {
-    // Penanda dari Home: board ini dibuka dengan mengeklik kartu project di
-    // modal Scope Of Work. Kembalikan ke Home lalu buka lagi modal scope itu,
-    // sehingga pengguna mendarat di daftar project yang tadi ia tinggalkan.
+    const here = typeof window === 'undefined' ? '' : window.location.pathname
+    // 1. Board dibuka dengan mengeklik kartu project di modal Scope Of Work.
+    //    Kembalikan ke Home dengan `?scope=` agar modal daftar project itu
+    //    sudah terbuka pada render pertama (tanpa kedipan beranda).
     const origin = takeBoardOrigin()
-    if (origin && typeof window !== 'undefined' && origin.path === window.location.pathname) {
-      announceReturnScope(origin.scope)
-      router.push('/home')
+    if (origin && origin.path === here) {
+      router.push(homeScopeHref(origin.scope))
       return
     }
-    // Selain itu (dibuka dari panel notifikasi, board lain, atau tautan
-    // langsung) pakai riwayat peramban bila ada; kalau tidak, ke Home.
-    if (typeof window !== 'undefined' && window.history.length > 1) {
+    // 2. Board ini dibuka tepat setelah board lain (mis. lewat panel
+    //    notifikasi): kembali ke board sebelumnya.
+    if (cameFromBoardRef.current) {
       router.back()
       return
     }
+    // 3. Dibuka lewat tautan langsung / refresh: ke Home.
     router.push('/home')
   }
 
@@ -1994,10 +1994,14 @@ export default function ProjectDetailPage() {
     setLoadingBoard(true)
     setBoardError('')
     setDocLoaded(false)
-    // Titipan "kembali ke scope" hanya berlaku sekali. Kalau tombol kembali
-    // ternyata mendarat di board lain (mis. dari panel notifikasi), titipan
-    // dibuang agar tidak membuka modal scope yang salah saat Home dibuka nanti.
-    clearReturnScope()
+    // Catat asal navigasi hanya saat path berubah (efek ini juga dijalankan
+    // ulang saat board dimuat ulang), supaya status "dari board lain" tidak
+    // hilang karena pencatatan kedua.
+    if (typeof window !== 'undefined' && lastBoardPathRef.current !== window.location.pathname) {
+      cameFromBoardRef.current = cameFromAnotherBoard(window.location.pathname)
+      rememberBoardVisit(window.location.pathname)
+      lastBoardPathRef.current = window.location.pathname
+    }
     ;(async () => {
       const project = await findProject(rawScope, rawCard)
       if (!alive) return

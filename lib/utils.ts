@@ -44,84 +44,87 @@ export function recordRecentProject(entry: RecentProject): void {
 // Next.js tidak lagi mengisi `history.state.idx`, sehingga board tidak bisa
 // menebak apakah ia dibuka dari daftar project (modal Scope Of Work) atau dari
 // tautan langsung. Home karena itu menandai tujuan navigasinya: path board yang
-// dibuka beserta nama scope-nya. Penanda hanya dipakai bila path-nya cocok
-// dengan board yang sedang dibuka, lalu dihapus.
+// dibuka beserta nama scope-nya.
+//
+// Penanda dipakai SEKALI, hanya bila path-nya cocok dengan board yang sedang
+// dibuka, dan hanya berlaku singkat (15 detik). Masa berlaku ini mencegah
+// penanda basi ikut terpakai ketika board dibuka ulang lewat tautan/refresh
+// beberapa saat kemudian.
 const BOARD_ORIGIN_KEY = 'invisual.board-origin'
+const BOARD_ORIGIN_TTL_MS = 15_000
 
 export interface BoardOrigin {
   /** Path board yang dibuka dari Home, mis. "/project/client/kopibara". */
   path: string
   /** Nama scope asal, dipakai untuk membuka lagi modal Scope Of Work. */
   scope: string
+  at: number
 }
 
 export function markBoardOpenedFromHome(path: string, scope: string): void {
   try {
-    sessionStorage.setItem(BOARD_ORIGIN_KEY, JSON.stringify({ path, scope }))
+    sessionStorage.setItem(
+      BOARD_ORIGIN_KEY,
+      JSON.stringify({ path, scope, at: Date.now() } satisfies BoardOrigin),
+    )
   } catch {
-    /* sessionStorage bisa diblokir */
+    /* sessionStorage bisa diblokir; tombol kembali tetap berfungsi */
   }
 }
 
-/** Baca sekaligus hapus penanda asal. */
+/** Baca sekaligus hapus penanda asal. `null` bila tidak ada atau sudah basi. */
 export function takeBoardOrigin(): BoardOrigin | null {
   try {
     const raw = sessionStorage.getItem(BOARD_ORIGIN_KEY)
     sessionStorage.removeItem(BOARD_ORIGIN_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as BoardOrigin
-    return parsed?.path && parsed?.scope ? parsed : null
+    if (!parsed?.path || !parsed?.scope) return null
+    if (Date.now() - (parsed.at ?? 0) > BOARD_ORIGIN_TTL_MS) return null
+    return parsed
   } catch {
     return null
   }
 }
 
-// ======================== KEMBALI DARI BOARD ========================
-// Tombol panah di header board harus mengembalikan pengguna ke layar tempat ia
-// meninggalkan Home — yaitu daftar project pada scope tersebut (modal Scope Of
-// Work), bukan bagian atas beranda. Nama scope dititipkan sebentar di
-// sessionStorage: board menulisnya tepat sebelum kembali, lalu Home membacanya
-// sekali saat mount untuk membuka modal scope yang sama.
+// Alamat Home yang langsung menampilkan daftar project sebuah scope. Dipakai
+// tombol kembali di board: Home membaca `?scope=` saat dipasang, sehingga modal
+// Scope Of Work sudah terbuka pada render pertama — beranda tidak sempat tampil
+// lebih dulu. Alamat ini juga bisa di-refresh tanpa kehilangan konteks.
+export function homeScopeHref(scope: string): string {
+  return `/home?scope=${encodeURIComponent(scope)}`
+}
+
+// Board mencatat dirinya saat dipasang. Dipakai tombol kembali untuk memutuskan:
+//   * penanda dari Home cocok  -> kembali ke daftar project scope itu;
+//   * board sebelumnya berbeda -> kembali ke board sebelumnya (mis. dari
+//     panel notifikasi);
+//   * selain itu (tautan langsung / refresh) -> ke Home.
 //
-// Hanya sekali pakai, jadi tidak mengganggu kunjungan Home berikutnya.
-const RETURN_SCOPE_KEY = 'invisual.return-scope'
+// `window.history.length` sengaja TIDAK dipakai: nilainya tetap > 1 setelah
+// navigasi apa pun, sehingga board yang dibuka lewat tautan langsung ikut
+// "kembali" ke halaman sebelumnya — termasuk ke `/home?scope=...` yang membuat
+// modal scope terbuka padahal pengguna tidak memintanya.
+const BOARD_VISIT_KEY = 'invisual.board-visit'
+const BOARD_VISIT_TTL_MS = 10_000
 
-export function rememberReturnScope(scope: string): void {
+export function rememberBoardVisit(path: string): void {
   try {
-    sessionStorage.setItem(RETURN_SCOPE_KEY, scope)
-  } catch {
-    /* sessionStorage bisa diblokir; kembali ke Home tetap berfungsi */
-  }
-}
-
-/** Baca sekaligus hapus. `null` bila tidak ada titipan. */
-export function takeReturnScope(): string | null {
-  try {
-    const value = sessionStorage.getItem(RETURN_SCOPE_KEY)
-    if (value) sessionStorage.removeItem(RETURN_SCOPE_KEY)
-    return value
-  } catch {
-    return null
-  }
-}
-
-/** Buang titipan basi (mis. ketika kembali ternyata mendarat di board lain). */
-export function clearReturnScope(): void {
-  try {
-    sessionStorage.removeItem(RETURN_SCOPE_KEY)
+    sessionStorage.setItem(BOARD_VISIT_KEY, JSON.stringify({ path, at: Date.now() }))
   } catch {
     /* abaikan */
   }
 }
 
-// Nama event yang dikirim ke Home tepat sebelum kembali. Home mendengarkan event
-// ini supaya modal scope tetap terbuka walaupun halaman Home dipulihkan dari
-// cache router (komponennya tidak di-mount ulang, jadi efek mount tidak jalan).
-export const RETURN_SCOPE_EVENT = 'invisual:return-scope'
-
-export function announceReturnScope(scope: string): void {
-  rememberReturnScope(scope)
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent(RETURN_SCOPE_EVENT, { detail: scope }))
+/** True bila board ini dibuka tepat setelah board LAIN yang masih baru. */
+export function cameFromAnotherBoard(path: string): boolean {
+  try {
+    const raw = sessionStorage.getItem(BOARD_VISIT_KEY)
+    if (!raw) return false
+    const prev = JSON.parse(raw) as { path?: string; at?: number }
+    if (!prev?.path || prev.path === path) return false
+    return Date.now() - (prev.at ?? 0) <= BOARD_VISIT_TTL_MS
+  } catch {
+    return false
+  }
 }
-

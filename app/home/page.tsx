@@ -38,9 +38,7 @@ import { NotificationPanel } from '@/components/notification-panel'
 import {
   listRecentProjects,
   markBoardOpenedFromHome,
-  RETURN_SCOPE_EVENT,
   slugify,
-  takeReturnScope,
   type RecentProject,
 } from '@/lib/utils'
 import { signOut } from '@/lib/auth'
@@ -502,42 +500,38 @@ export default function DashboardPage() {
     setShowArchived(false)
   }
 
-  // Kembali dari board: tombol panah di header board menitipkan nama scope asal,
-  // lalu Home membuka lagi modal Scope Of Work untuk scope itu. Hasilnya
-  // pengguna mendarat di daftar project yang tadi ia tinggalkan, bukan di bagian
-  // atas beranda.
+  // Kembali dari board: tombol panah di header board mengarahkan ke
+  // `/home?scope=<nama scope>`, sehingga Home bisa langsung membuka modal Scope
+  // Of Work pada render pertama. Beranda tidak sempat tampil lebih dulu, dan
+  // alamatnya tetap benar bila halaman di-refresh.
   //
-  // Dua jalur dipakai karena halaman Home bisa dipulihkan dari cache router
-  // (komponennya tidak di-mount ulang sehingga efek mount tidak jalan):
-  //   1. event `RETURN_SCOPE_EVENT` — ditangkap listener yang masih terpasang;
-  //   2. titipan sessionStorage — dibaca saat mount.
-  // Titipan hanya dipakai sekali.
-  const openScopeByTitle = useCallback(
-    (title: string | null | undefined) => {
-      if (!title) return
-      const item = scopes.find((s) => s.title.toLowerCase() === title.toLowerCase())
-      if (item) openScopeModal(item)
-    },
-    // openScopeModal hanya mengubah state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scopes],
-  )
-
+  // Modal dibuka tanpa menunggu data project selesai dimuat; selama data belum
+  // siap modal menampilkan "Memuat project…".
   const returnScopeHandled = useRef(false)
   useEffect(() => {
-    if (returnScopeHandled.current || loading || projects.length === 0) return
+    if (returnScopeHandled.current) return
     returnScopeHandled.current = true
-    openScopeByTitle(takeReturnScope())
-  }, [loading, projects.length, openScopeByTitle])
+    const scope =
+      typeof window === 'undefined'
+        ? null
+        : new URLSearchParams(window.location.search).get('scope')
+    if (!scope) return
+    // ScopeItem dibuat langsung dari nama scope; gambar dipetakan per nama.
+    setSelectedScope({ id: `scope-${scope}`, title: scope, image: scopeImage(scope, 0) })
+    setModalSearch('')
+    setShowArchived(false)
+  }, [])
 
+  // Bila setelah data dimuat scope itu ternyata tidak ada lagi (project
+  // dipindah/dihapus atau tersaring workspace lain), tutup modalnya agar tidak
+  // menampilkan daftar kosong yang membingungkan.
   useEffect(() => {
-    const onReturn = (event: Event) => {
-      const scope = (event as CustomEvent<string>).detail
-      openScopeByTitle(scope)
-    }
-    window.addEventListener(RETURN_SCOPE_EVENT, onReturn)
-    return () => window.removeEventListener(RETURN_SCOPE_EVENT, onReturn)
-  }, [openScopeByTitle])
+    if (loading || !selectedScope) return
+    const exists = scopes.some(
+      (s) => s.title.toLowerCase() === selectedScope.title.toLowerCase(),
+    )
+    if (!exists) setSelectedScope(null)
+  }, [loading, scopes, selectedScope])
 
   // Arsipkan / keluarkan proyek dari arsip (khusus Project Manager).
   const handleToggleArchive = async (card: ProjectCard) => {
@@ -689,6 +683,12 @@ export default function DashboardPage() {
     setModalSearch('')
     setShowNewCardModal(false)
     setCreateError('')
+    // Bila modal dibuka dari `?scope=` (tombol kembali di board), rapikan URL
+    // agar refresh berikutnya tidak membuka modal lagi. `replaceState` dipakai
+    // supaya tidak menambah entri riwayat.
+    if (typeof window !== 'undefined' && window.location.search.includes('scope=')) {
+      window.history.replaceState(null, '', '/home')
+    }
   }
 
   const handleToggleFavorite = async (card: ProjectCard, scopeTitle: string) => {
@@ -1812,7 +1812,14 @@ export default function DashboardPage() {
 
             {/* Modal Cards Grid */}
             <div className="flex-1 overflow-y-auto px-6 sm:px-8 pb-6">
-              {filteredModalCards.length === 0 ? (
+              {loading ? (
+                // Data project masih dimuat (mis. tepat setelah menekan tombol
+                // kembali dari board). Tampilkan status memuat di dalam modal
+                // agar beranda tidak sempat tampil lebih dulu.
+                <div className="flex items-center justify-center gap-2 h-40 text-sm text-neutral-400">
+                  <Loader2 size={16} className="animate-spin" /> Memuat project…
+                </div>
+              ) : filteredModalCards.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-40 gap-3 text-neutral-500 text-sm">
                   <span>
                     {showArchived
