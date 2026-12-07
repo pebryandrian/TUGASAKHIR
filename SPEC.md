@@ -156,6 +156,26 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-07** – **Tombol kembali di header board mengarah ke daftar project asal.**
+  Sebelumnya tombol panah di sebelah nama scope selalu `router.push('/home')`, sehingga pengguna
+  yang masuk lewat kartu project di modal *Scope Of Work* terlempar ke bagian atas beranda dan
+  harus membuka scope lagi. Sekarang:
+  (a) Home menandai tujuan navigasinya (`markBoardOpenedFromHome`: path board + nama scope) saat
+  kartu project, **Favorit**, atau **History** diklik;
+  (b) tombol kembali memakai penanda itu — kembali ke `/home` lalu modal *Scope Of Work* untuk
+  scope yang sama **langsung terbuka** (`announceReturnScope` + event `invisual:return-scope`,
+  dengan cadangan titipan `sessionStorage` karena halaman Home bisa dipulihkan dari cache router
+  sehingga efek mount tidak selalu berjalan);
+  (c) board yang dibuka dari panel notifikasi atau dari board lain kembali ke halaman sebelumnya
+  lewat riwayat peramban; board yang dibuka langsung lewat tautan kembali ke Home tanpa modal.
+  Penanda hanya dipakai sekali dan divalidasi terhadap path board yang sedang dibuka.
+  Catatan teknis: `history.state.idx` milik Next.js 16 selalu `0` (sudah diuji), jadi deteksi
+  "ada halaman sebelumnya" tidak bisa memakainya — karena itu dipakai penanda eksplisit dari Home.
+  Verifikasi (Edge headless, 5/5 lulus): Home → scope Client → Kopibara → kembali membuka modal
+  "Scope Of Work / Client"; board dari tautan langsung → Home tanpa modal; Kopibara → Unheir lewat
+  notifikasi → kembali ke Kopibara; halaman Anggota → kembali ke board yang sama; penanda hanya
+  sekali pakai. `tsc --noEmit` bersih, `next build` sukses.
+
 - **2026-12-07** – **Audit menyeluruh: semua fitur dijalankan, 6 temuan diperbaiki.**
   Pemeriksaan memakai `tsc --noEmit`, `next build`, uji browser otomatis di Edge headless
   (POV Project Manager **dan** Member), serta uji langsung ke Supabase untuk RLS, skema, dan
