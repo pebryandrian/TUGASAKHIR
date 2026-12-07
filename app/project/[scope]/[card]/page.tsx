@@ -3366,14 +3366,16 @@ export default function ProjectDetailPage() {
               >
                 <Plus size={13} strokeWidth={2.5} />
               </button>
-              <button
-                type="button"
-                onClick={() => deleteTaskSubtask(groupId, task.id, s.id)}
-                className="p-0.5 rounded text-neutral-600 hover:text-rose-400 opacity-0 group-hover/sub:opacity-100 transition cursor-pointer"
-                title="Hapus subtask"
-              >
-                <Trash2 size={12} />
-              </button>
+              {can.deleteTasks && (
+                <button
+                  type="button"
+                  onClick={() => deleteTaskSubtask(groupId, task.id, s.id)}
+                  className="p-0.5 rounded text-neutral-600 hover:text-rose-400 opacity-0 group-hover/sub:opacity-100 transition cursor-pointer"
+                  title="Hapus subtask"
+                >
+                  <Trash2 size={12} />
+                </button>
+              )}
             </div>
           </td>
           {metaCells}
@@ -8276,14 +8278,16 @@ export default function ProjectDetailPage() {
                             >
                               {s.text}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => deleteSubtask(s.id)}
-                              className="p-1 rounded text-neutral-600 hover:text-rose-400 opacity-0 group-hover/sub:opacity-100 transition cursor-pointer"
-                              title="Hapus subtask"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            {can.deleteTasks && (
+                              <button
+                                type="button"
+                                onClick={() => deleteSubtask(s.id)}
+                                className="p-1 rounded text-neutral-600 hover:text-rose-400 opacity-0 group-hover/sub:opacity-100 transition cursor-pointer"
+                                title="Hapus subtask"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
                           </div>
                         ))}
 
