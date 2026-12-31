@@ -1,7 +1,7 @@
 # Audit Konsistensi Laporan TA ↔ Aplikasi
 
 Acuan: **`LaporanTA-PebryAndrian-revisi22.pdf`** (23 November 2026, 76 halaman) — file laporan
-terbaru, berada di folder induk `TUGASAKHIR/`.
+terbaru, berada di folder induk `invisual-work-management/`.
 
 > Riwayat acuan: `revisi3.docx` → `revisi13.docx` → `revisi15.docx` → **`revisi22.pdf`**.
 > Semuanya sudah tidak dipakai.

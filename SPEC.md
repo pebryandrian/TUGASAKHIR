@@ -5,7 +5,7 @@
 
 - Judul TA: **Pembangunan Aplikasi Work Management Berbasis Web (Studi Kasus: Invisual Studio)**
 - Penulis: Pebry Andrian (22.304.0149)
-- Repo yang dipakai: `TUGASAKHIR` (`github.com/pebryandrian/TUGASAKHIR`), branch `development`
+- Repo yang dipakai: `invisual-work-management` (`github.com/pebryandrian/invisual-work-management`), branch `development`
 - Stack skripsi: Next.js + TypeScript + Tailwind CSS + Supabase (PostgreSQL + Auth)
 - Metode: Prototyping (Communication → Quick Plan → Modeling Quick Design → Construction → Deployment & Feedback)
 
@@ -100,7 +100,7 @@ Berdasarkan audit kode `app/`.
 
 ## 4. Status dokumen skripsi
 **Acuan aktif: `LaporanTA-PebryAndrian-revisi15.docx`** (14 Nov 2026, 4,91 MB) — berada di
-folder induk `TUGASAKHIR/`, bukan di `invisual/docs/`. Salinan `revisi2.docx` & `revisi3.docx`
+folder induk `invisual-work-management/`, bukan di `invisual/docs/`. Salinan `revisi2.docx` & `revisi3.docx`
 di `invisual/docs/` adalah versi lama (0,6–0,8 MB) dan **tidak dipakai lagi**. `revisi13` juga
 sudah digantikan `revisi15`.
 
@@ -789,7 +789,7 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
   balas 307 (proteksi rute) saat belum login.
 
 - **2026-11-13** – Menyelaraskan aplikasi dengan **`LaporanTA-PebryAndrian-revisi13.docx`**
-  (laporan terbaru, ada di folder induk `TUGASAKHIR/`). Audit sebelumnya memakai `revisi3.docx`
+  (laporan terbaru, ada di folder induk `invisual-work-management/`). Audit sebelumnya memakai `revisi3.docx`
   di `invisual/docs/` yang sudah usang, sehingga sebagian temuan tidak relevan.
   (a) **F-15 Workspace aktif**: `WorkspaceSelector` menerima `value`/`onChange`; workspace aktif
   menyaring `listProjects(workspaceId)` dan dipakai saat membuat scope/card.

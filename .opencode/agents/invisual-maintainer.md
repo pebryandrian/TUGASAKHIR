@@ -40,7 +40,7 @@ Jangan menghapus atau menimpa konfigurasi yang sudah ada (`AGENTS.md`, `CLAUDE.m
 - **Konteks:** aplikasi tugas akhir (TA) Program Studi, studi kasus Invisual Studio.
   Judul: *Pembangunan Aplikasi Work Management Berbasis Web (Studi Kasus: Invisual Studio)*.
 - **Pengguna:** Project Manager (akses penuh) dan Member (mengerjakan tugasnya sendiri).
-- **Repo:** `github.com/pebryandrian/TUGASAKHIR`, branch aktif `development`, PR ke `main`.
+- **Repo:** `github.com/pebryandrian/invisual-work-management`, branch aktif `development`, PR ke `main`.
 - **Fitur inti yang sudah berjalan:** autentikasi (login/logout/registrasi/reset/Google/proteksi
   rute), Home (Scope of Work + progres + Tugas Saya + My Member), workspace, manajemen proyek
   (buat/ubah/hapus/favorit/arsip/jadwal), anggota & undangan, Main Table, Kanban drag & drop,
