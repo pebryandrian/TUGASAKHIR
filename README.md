@@ -77,8 +77,8 @@ node scripts/db-check.mjs
 ```
 
 `next build` sudah menjalankan pemeriksaan tipe (`typescript.ignoreBuildErrors` tidak dipakai).
-Tidak ada `README`/CI yang membutuhkan secret: workflow `.github/workflows/ci.yml` hanya
-menjalankan typecheck dan build dengan environment variable dummy.
+Workflow `.github/workflows/ci.yml` hanya menjalankan `npm ci`, typecheck, dan build dengan
+environment variable Supabase dummy, jadi tidak membutuhkan secret.
 
 ## Struktur singkat
 

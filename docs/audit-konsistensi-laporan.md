@@ -72,7 +72,7 @@ Dua belas tabel: `workspaces`, `workspace_members`, `profiles`, `projects`, `pro
 | ✅ `project_members.favorite` | Ada dan dipakai |
 | ✅ `attachments.storage_path` | Ada dan dipakai |
 | ✅ `attachments.url` | Kolom tambahan untuk lampiran tautan (migrasi `20261127000000_attachment_links.sql`) |
-| ⚠️ `workspace_members.role` | Laporan menyebut "beserta perannya"; kolom belum ada di database. Migrasi `20261114000003_workspace_members_role.sql` menambahkannya (kode tidak mengirim kolom ini) |
+| ✅ `workspace_members.role` | Ada di database (migrasi `20261114000003_workspace_members_role.sql` sudah dijalankan) |
 
 ## 5. Skenario Black Box (Tabel 3.5 revisi22 — 16 skenario)
 
@@ -85,7 +85,7 @@ Dua belas tabel: `workspaces`, `workspace_members`, `profiles`, `projects`, `pro
 | 7 | Buat proyek baru beserta anggota | ✅ |
 | 8 | Home menampilkan kartu + progres | ✅ |
 | 9 | Kalender menampilkan tenggat | ✅ |
-| 10 | Member ditolak saat menghapus proyek | ✅ setelah migrasi RLS dijalankan |
+| 10 | Member ditolak saat menghapus proyek | ✅ |
 | 11 | PM membuat grup + **penanda warna** | ✅ (pemilih warna 20 opsi) |
 | 12 | **Tab** Gantt & Chart | ✅ (tab tetap) |
 | 13 | Doc autosave | ✅ |
@@ -114,7 +114,7 @@ Dipertahankan atas permintaan pemilik aplikasi; tidak mengurangi pemenuhan kebut
 
 | Fitur | Keterangan |
 |---|---|
-| Alur **undangan** anggota (invited → terima/tolak) | Laporan hanya menyebut "menambahkan anggota berdasarkan email". Bila migrasi undangan belum dijalankan, anggota langsung ditambahkan. |
+| Alur **undangan** anggota (invited → terima/tolak) | Laporan hanya menyebut "menambahkan anggota berdasarkan email". Migrasi undangan sudah dijalankan sehingga anggota yang diundang harus menerima undangan lebih dulu. |
 | Kolom **Files** dan **Notes** pada Main Table | Wireframe 4.15 hanya memuat Item, Person, Status, Date. |
 | Dropdown **peran** di Home (My Member) | UC-02 menempatkan pengaturan peran di halaman Anggota Proyek; Home tetap menyediakan jalan pintas untuk PM. |
 | Menu **History** di sidebar | Menu laporan: Home, Favorites, Workspaces. |
@@ -128,24 +128,15 @@ Dipertahankan atas permintaan pemilik aplikasi; tidak mengurangi pemenuhan kebut
 | Tab proyek | Main Table, Calendar, Doc (+ Kanban, Gantt, Chart di Tabel 3.5) | Main Table, Calendar, Doc, Kanban, **Gantt**, **Chart** (semua tab tetap) |
 | Data contoh | tidak diatur | 5 scope baku: Client, Font, Marketplace, Studio Project, Mockup, masing-masing berisi **5 project contoh** (Font 10, termasuk 9 typeface katalog) |
 
-## 9. Migrasi database yang belum dijalankan
+## 9. Status migrasi database — sudah dijalankan ✅
 
-Aplikasi tetap berjalan tanpa migrasi ini (fitur terkait menampilkan pesan), tetapi
-hak akses belum sepenuhnya terkunci. **Lihat `docs/audit-keamanan.md` untuk hasil
-audit keamanan lengkap.**
+Seluruh berkas di `supabase/migrations/` sudah dijalankan di project Supabase aktif.
+Verifikasi ulang 31 Desember 2026: `node scripts/check-setup.mjs` → **SEMUA SIAP**
+(11 kolom, RPC undangan, 3 bucket Storage, 6 policy komentar/subtask),
+`node scripts/db-check.mjs` → **PASS**, dan uji UI Edge headless PM + Member 16/16 lulus.
+**Lihat `docs/audit-keamanan.md` untuk hasil audit keamanan lengkap.**
 
-Urutan yang disarankan:
-
-1. `20261201000000_security_hardening.sql` — **sudah dijalankan** ✅: menutup celah Member
-   (membuat tugas/grup/status, mengganti penanggung jawab, mengubah peran anggota lain).
-   Berkas ini sudah menggabungkan `20261114000000`, `20261124000000`,
-   `20261125000000`, dan `20261126000000`.
-2. `20261202000000_workspace_read_for_members.sql` — Member dapat membaca workspace-nya.
-3. `20261113000000_subtask_meta.sql` — kolom meta subtask.
-4. `20261123000000_project_invitations.sql` — alur undangan.
-5. `20261114000003_workspace_members_role.sql` — peran anggota workspace.
-
-Kebutuhan berikut baru terpenuhi penuh setelah migrasi dijalankan:
+Kebutuhan yang dipenuhi oleh masing-masing migrasi (riwayat):
 
 | Migrasi | Untuk |
 |---|---|
@@ -159,7 +150,11 @@ Kebutuhan berikut baru terpenuhi penuh setelah migrasi dijalankan:
 | `20261125000000_team_member_roles.sql` | Ubah peran anggota dari Home (di tingkat database) |
 | `20261126000000_workspace_scope_manager_only.sql` | Workspace & proyek hanya PM (di tingkat database) |
 | `20261127000000_attachment_links.sql` | Lampiran tautan (kolom `attachments.url`) |
+| `20261128000000_project_archive.sql` | Arsip proyek (`projects.archived`, `archived_at`) |
 | `20261113000000_subtask_meta.sql` | Meta subtask (assignee/status/tenggat/prioritas) |
+| `20261202000000_workspace_read_for_members.sql` | Member dapat membaca workspace yang diikuti |
+| `20261203000000_invitation_project_name.sql` | Nama project pada kartu undangan |
+| `20261204000000_restrict_member_deletes.sql` | Member tidak dapat menghapus komentar/subtask milik orang lain |
 
 ## 10. Ringkasan
 
@@ -167,5 +162,5 @@ Kebutuhan berikut baru terpenuhi penuh setelah migrasi dijalankan:
 - **6/6** kebutuhan non-fungsional terpenuhi.
 - **6/6** use case terpenuhi.
 - **16/16** skenario Black Box terpenuhi.
-- **12/12** tabel basis data sesuai (satu kolom menunggu migrasi).
+- **12/12** tabel basis data sesuai.
 - **10/10** wireframe terwakili di aplikasi.

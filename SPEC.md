@@ -56,21 +56,10 @@ docs         (id, project_id, blocks JSONB, updated_at)         -- isi tab "Doc"
 > **Cek kesiapan database:** `node scripts/check-setup.mjs` melaporkan kolom, fungsi RPC, dan
 > bucket Storage yang belum ada beserta berkas migrasi yang harus dijalankan.
 
-> **Migrasi yang perlu dijalankan manual** (di Supabase → SQL Editor) supaya assignee/status/due
-> date/priority pada baris subtask bisa disimpan: `supabase/migrations/20261113000000_subtask_meta.sql`.
-> Sebelum migrasi dijalankan, kolomnya kosong & edit subtask tidak tersimpan; UI menampilkan
-> peringatan di Main Table dan menolak perubahan (bukan error mentah). Deteksi kolom ada di
-> `getSubtaskColumns()` (`lib/db.ts`).
-> Isi file migrasinya:
-> ```sql
-> alter table public.subtasks
->   add column if not exists assignee_id uuid references public.profiles (id) on delete set null,
->   add column if not exists status_id   uuid references public.statuses (id) on delete set null,
->   add column if not exists due_date    date,
->   add column if not exists priority    text;
->
-> notify pgrst, 'reload schema';
-> ```
+> **Migrasi database:** seluruh berkas di `supabase/migrations/` sudah dijalankan di project
+> Supabase aktif dan diverifikasi ulang 31 Des 2026 (`node scripts/check-setup.mjs` →
+> `SEMUA SIAP`, `node scripts/db-check.mjs` → PASS). Daftar migrasi dan tujuannya ada di
+> `docs/audit-konsistensi-laporan.md` §9.
 
 **Implementasi nyata (Supabase, sudah jalan):** `profiles` (ekstensi `auth.users`), `workspaces`,
 `workspace_members`, `projects`, `project_members`, `task_groups`, `statuses`, `tasks`, `subtasks`,
@@ -155,6 +144,18 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 ---
 
 ## 7. Riwayat perubahan
+
+- **2026-12-31** – **Audit kesiapan rilis + perbaikan non-fungsional.**
+  Seluruh migrasi terverifikasi terpasang di Supabase aktif (`check-setup.mjs` → SEMUA SIAP,
+  `db-check.mjs` → PASS, uji UI Edge headless PM + Member 16/16 lulus tanpa error konsol).
+  Perubahan yang masuk: (a) validasi parameter `next` di `/auth/confirm` agar tidak bisa
+  membelokkan redirect ke domain lain; (b) `typescript.ignoreBuildErrors` dihapus sehingga
+  error tipe menggagalkan `next build`; (c) `aria-label` pada input form login; (d) aset
+  placeholder bawaan v0 dihapus; (e) npm menjadi satu-satunya package manager
+  (`pnpm-lock.yaml`/`pnpm-workspace.yaml` dihapus); (f) README setup/verifikasi/deploy;
+  (g) CI GitHub Actions untuk `tsc --noEmit` + `next build`; (h) dokumen audit keamanan dan
+  konsistensi laporan disinkronkan dengan status migrasi terkini. Verifikasi: `tsc --noEmit`
+  bersih, `next build` sukses.
 
 - **2026-12-07** – **Tombol kembali di header board mengarah ke daftar project asal, tanpa kedipan.**
   Sebelumnya tombol panah di sebelah nama scope selalu `router.push('/home')`, sehingga pengguna
