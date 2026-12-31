@@ -155,6 +155,7 @@ Kebutuhan yang dipenuhi oleh masing-masing migrasi (riwayat):
 | `20261202000000_workspace_read_for_members.sql` | Member dapat membaca workspace yang diikuti |
 | `20261203000000_invitation_project_name.sql` | Nama project pada kartu undangan |
 | `20261204000000_restrict_member_deletes.sql` | Member tidak dapat menghapus komentar/subtask milik orang lain |
+| `20261231000000_restrict_new_account_manage_projects.sql` | Pendaftar baru tidak lagi otomatis boleh membuat workspace/project; hanya Project Manager/pemilik project |
 
 ## 10. Ringkasan
 

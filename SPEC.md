@@ -145,6 +145,19 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-31 (2)** – **Pendaftar baru tidak lagi otomatis boleh membuat workspace/project (Opsi C).**
+  Sebelumnya `invisual_can_manage_projects()` mengizinkan akun yang belum tergabung di project mana pun
+  membuat workspace & project sendiri, sehingga siapa pun yang mendaftar langsung menjadi Project
+  Manager dan bisa mengunggah berkas ke Storage. Perbaikan: RLS `invisual_can_manage_projects()` kini
+  hanya `invisual_is_any_project_manager()` (pemilik project atau anggota ber-role `project_manager`),
+  tanpa jalur lewat `profiles.role` agar tidak ada eskalasi lewat dropdown peran My Member.
+  `lib/db.ts` `canCreateProject()` mengikuti aturan yang sama dan `ensureDefaultWorkspace()` tidak
+  membuat workspace kosong untuk non-PM. Akun yang sudah ada (PM pemilik 31 project) tidak terpengaruh.
+  Verifikasi 31 Des 2026: `scripts/db-check.mjs` PASS (termasuk uji akun Member baru ditolak membuat
+  workspace/project), `check-setup.mjs` SEMUA SIAP, uji UI Edge headless 6/6 lulus (PM tetap bisa
+  membuka modal New Scope; akun Member baru melihat Home kosong "Belum ada project yang dibagikan…"
+  tanpa tombol New Scope/Muat contoh), `tsc --noEmit` bersih, `next build` sukses.
+
 - **2026-12-31** – **Audit kesiapan rilis + perbaikan non-fungsional.**
   Seluruh migrasi terverifikasi terpasang di Supabase aktif (`check-setup.mjs` → SEMUA SIAP,
   `db-check.mjs` → PASS, uji UI Edge headless PM + Member 16/16 lulus tanpa error konsol).

@@ -243,12 +243,12 @@ export async function changePassword(password: string) {
 // ======================== WORKSPACES ========================
 
 // Siapa yang boleh mengelola workspace dan membuat project/scope (F-03/F-15):
-//   * Project Manager pada minimal satu project, ATAU
-//   * akun yang belum tergabung di project mana pun (pendaftar baru), supaya
-//     pengguna pertama tidak terkunci di Home kosong dan tetap bisa membuat
-//     project pertamanya.
-// Member yang sudah tergabung di project TIDAK boleh menambah workspace,
-// mengubah/menghapus workspace, atau membuat scope/card baru.
+//   * Project Manager pada minimal satu project (pemilik project atau anggota
+//     dengan role 'project_manager').
+// Pendaftar baru TIDAK lagi otomatis diizinkan: ia berperan Member dan
+// menunggu diundang Project Manager. Aturan ini sama dengan fungsi RLS
+// `invisual_can_manage_projects()` (migrasi
+// 20261231000000_restrict_new_account_manage_projects.sql).
 export async function canCreateProject(): Promise<boolean> {
   const db = supabase()
   const {
@@ -256,20 +256,13 @@ export async function canCreateProject(): Promise<boolean> {
   } = await db.auth.getUser()
   if (!user) return false
 
-  const { data: owned } = await db
-    .from('projects')
-    .select('id')
-    .eq('owner_id', user.id)
-    .limit(1)
+  const [{ data: owned }, { data: mine }] = await Promise.all([
+    db.from('projects').select('id').eq('owner_id', user.id).limit(1),
+    db.from('project_members').select('role').eq('user_id', user.id),
+  ])
   if ((owned ?? []).length > 0) return true
-
-  const { data: mine } = await db
-    .from('project_members')
-    .select('role')
-    .eq('user_id', user.id)
   const rows = (mine ?? []) as { role: string }[]
-  if (rows.some((r) => r.role === 'project_manager')) return true
-  return rows.length === 0
+  return rows.some((r) => r.role === 'project_manager')
 }
 
 const NO_PROJECT_MANAGER_MESSAGE =
@@ -378,6 +371,10 @@ export async function ensureDefaultWorkspace(name = '2026 INVISUAL'): Promise<Wo
     .limit(1)
   if (error) throw error
   if (rows && rows.length > 0) return rows[0] as Workspace
+
+  // Hanya Project Manager yang boleh membuat workspace (aturan sama dengan RLS).
+  // Pendaftar baru/Member tidak perlu membuat workspace kosong.
+  if (!(await canCreateProject())) return null
 
   const { data, error: insertError } = await db
     .from('workspaces')

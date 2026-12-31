@@ -112,3 +112,6 @@ environment variable Supabase dummy, jadi tidak membutuhkan secret.
 - Aktifkan **Confirm email** di Supabase untuk produksi; untuk pengembangan lokal dapat dimatikan.
 - Backup database Supabase secara berkala (paket gratis tidak menyediakan backup otomatis).
 - Jangan menjalankan skrip `seed-demo-*.mjs` di database produksi yang berisi data nyata.
+- Pendaftaran terbuka untuk siapa saja, tetapi akun baru berperan **Member** dan tidak dapat
+  membuat workspace/project sampai diundang Project Manager. Akun Project Manager pertama dibuat
+  lewat seeding atau dengan menjadikan pemilik project.

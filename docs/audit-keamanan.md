@@ -25,6 +25,8 @@ Sisa pekerjaan bersifat non-keamanan (lihat §3–§4).
 | Hapus tugas oleh Member | Ditolak database | idem |
 | Hapus komentar/subtask milik orang lain oleh Member | Ditolak policy RLS | `20261204000000_restrict_member_deletes.sql` |
 | Ubah peran diri sendiri | Dikunci | `profiles.role` hanya berubah lewat PM |
+| Hapus komentar/subtask milik orang lain oleh Member | Ditolak policy RLS | `20261204000000_restrict_member_deletes.sql` |
+| Pendaftar baru membuat workspace/project | Ditolak RLS; Home kosong "Belum ada project yang dibagikan…" | `20261231000000_restrict_new_account_manage_projects.sql` (uji 31 Des 2026) |
 
 ---
 
@@ -79,6 +81,7 @@ Seluruh berkas di `supabase/migrations/` sudah dijalankan di project Supabase ak
 | `20261202000000_workspace_read_for_members` | ADA ✅ |
 | `20261203000000_invitation_project_name` | ADA ✅ |
 | `20261204000000_restrict_member_deletes` | ADA ✅ |
+| `20261231000000_restrict_new_account_manage_projects` | ADA ✅ (pendaftar baru tidak lagi boleh membuat workspace/project; fokus: hanya PM/pemilik project) |
 
 Bukti: `check-setup.mjs` → **SEMUA SIAP** (11 kolom, RPC undangan, 3 bucket Storage
 diuji unggah + hapus, 6 policy komentar/subtask), `db-check.mjs` → **PASS**, dan uji UI
