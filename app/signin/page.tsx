@@ -236,6 +236,7 @@ export default function AuthPage({ initialMode = 'login' }: AuthPageProps) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Name"
+                  aria-label="Name"
                   required
                   className="w-full h-11 px-4 rounded-lg border border-neutral-300 text-neutral-900 placeholder:text-neutral-400 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900/10 focus:border-neutral-900 transition-colors"
                 />
@@ -250,6 +251,7 @@ export default function AuthPage({ initialMode = 'login' }: AuthPageProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email"
+                  aria-label="Email"
                   required
                   className="w-full h-11 px-4 rounded-lg border border-neutral-300 text-neutral-900 placeholder:text-neutral-400 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900/10 focus:border-neutral-900 transition-colors"
                 />
@@ -264,6 +266,7 @@ export default function AuthPage({ initialMode = 'login' }: AuthPageProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === 'forgot' ? 'New Password' : 'Password'}
+                  aria-label={mode === 'forgot' ? 'New Password' : 'Password'}
                   required
                   className="w-full h-11 pl-4 pr-11 rounded-lg border border-neutral-300 text-neutral-900 placeholder:text-neutral-400 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900/10 focus:border-neutral-900 transition-colors"
                 />
@@ -315,6 +318,7 @@ export default function AuthPage({ initialMode = 'login' }: AuthPageProps) {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm Password"
+                  aria-label="Confirm Password"
                   required
                   className="w-full h-11 pl-4 pr-11 rounded-lg border border-neutral-300 text-neutral-900 placeholder:text-neutral-400 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900/10 focus:border-neutral-900 transition-colors"
                 />
