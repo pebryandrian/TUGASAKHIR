@@ -89,8 +89,20 @@ if (rpc.error) {
 }
 
 console.log('\n3) Bucket Storage')
-const { data: user } = await db.auth.getUser()
-const uid = user.user.id
+// Pakai ID dari hasil login ÔÇö panggilan `getUser()` terpisah kadang gagal
+// sesaat (null) sehingga skrip crash tanpa pesan yang jelas.
+let uid = login.data.user?.id ?? null
+if (!uid) {
+  for (let attempt = 1; attempt <= 3 && !uid; attempt++) {
+    const res = await db.auth.getUser()
+    uid = res.data.user?.id ?? null
+    if (!uid) await new Promise((r) => setTimeout(r, 1500 * attempt))
+  }
+}
+if (!uid) {
+  console.error('Gagal membaca sesi pengguna setelah login (getUser mengembalikan null).')
+  process.exit(1)
+}
 
 // Path uji harus mengikuti policy tiap bucket:
 //   avatars        -> folder pertama HARUS user id (`<uid>/berkas`), sesuai
