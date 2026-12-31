@@ -34,12 +34,39 @@ export default function AuthPage({ initialMode = 'login' }: AuthPageProps) {
   // not needed, we only have to set the new password.
   const [hasRecoverySession, setHasRecoverySession] = useState(false)
 
+  // Login dengan Google hanya ditampilkan bila provider Google memang sudah
+  // diaktifkan di Supabase (Authentication -> Providers). Tanpa pengecekan ini,
+  // tombol yang diklik hanya mengarah ke halaman error JSON Supabase.
+  const [googleEnabled, setGoogleEnabled] = useState(false)
+  useEffect(() => {
+    let active = true
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    if (!url || !key) return
+    fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) setGoogleEnabled(Boolean(data.external?.google))
+      })
+      .catch(() => {
+        /* gagal cek: tombol Google disembunyikan */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search)
       const m = params.get('mode')
       if (m === 'login' || m === 'forgot' || m === 'signup') {
         setMode(m)
+      }
+      // Redirect dari /auth/confirm saat tautan email/OAuth gagal ditukar.
+      if (params.get('error') === 'auth') {
+        setNoticeIsError(true)
+        setNotice('Tautan masuk sudah kedaluwarsa atau tidak valid. Silakan coba lagi.')
       }
     }
   }, [])
@@ -387,8 +414,8 @@ export default function AuthPage({ initialMode = 'login' }: AuthPageProps) {
             </div>
           </form>
 
-          {/* Divider & Social Login - Only for Signup and Login modes */}
-          {mode !== 'forgot' && (
+          {/* Divider & Social Login - hanya bila provider Google aktif */}
+          {mode !== 'forgot' && googleEnabled && (
             <>
               <div className="relative my-6 flex items-center justify-center">
                 <div className="border-t border-neutral-200 w-full" />
@@ -400,12 +427,18 @@ export default function AuthPage({ initialMode = 'login' }: AuthPageProps) {
               <div>
                 <button
                   type="button"
-                  onClick={() =>
-                    supabase.auth.signInWithOAuth({
+                  onClick={async () => {
+                    const { error } = await supabase.auth.signInWithOAuth({
                       provider: 'google',
                       options: { redirectTo: `${window.location.origin}/auth/confirm` },
                     })
-                  }
+                    if (error) {
+                      setNoticeIsError(true)
+                      setNotice(
+                        'Login dengan Google gagal dimulai. Silakan coba lagi atau gunakan email dan kata sandi.',
+                      )
+                    }
+                  }}
                   className="w-full h-12 border border-neutral-300 hover:border-neutral-400 hover:bg-neutral-50/80 active:scale-[0.99] text-neutral-700 text-sm font-medium rounded-xl transition-all duration-200 flex items-center justify-center gap-3 cursor-pointer shadow-xs"
                 >
                   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
