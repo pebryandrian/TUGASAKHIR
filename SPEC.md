@@ -145,6 +145,15 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
 
 ## 7. Riwayat perubahan
 
+- **2026-12-31 (3)** – **Tombol "Sign in with Google" hanya tampil bila provider Google aktif.**
+  Sebelumnya tombol selalu tampil walau provider Google belum diaktifkan di Supabase, sehingga
+  klik mengarah ke halaman error JSON Supabase tanpa penjelasan. Sekarang halaman login mengecek
+  `/auth/v1/settings` (`external.google`): bila nonaktif, divider "Or sign in with" dan tombol
+  Google disembunyikan; bila aktif, tombol tampil dengan penanganan error. Parameter
+  `?error=auth` dari `/auth/confirm` juga menampilkan pesan "Tautan masuk sudah kedaluwarsa atau
+  tidak valid." Verifikasi: `tsc --noEmit` bersih, `next build` sukses, uji UI Edge headless — tombol
+  Google tersembunyi saat provider nonaktif, form email tetap tampil, pesan error tampil, 0 error konsol.
+
 - **2026-12-31 (2)** – **Pendaftar baru tidak lagi otomatis boleh membuat workspace/project (Opsi C).**
   Sebelumnya `invisual_can_manage_projects()` mengizinkan akun yang belum tergabung di project mana pun
   membuat workspace & project sendiri, sehingga siapa pun yang mendaftar langsung menjadi Project

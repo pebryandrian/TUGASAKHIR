@@ -115,3 +115,5 @@ environment variable Supabase dummy, jadi tidak membutuhkan secret.
 - Pendaftaran terbuka untuk siapa saja, tetapi akun baru berperan **Member** dan tidak dapat
   membuat workspace/project sampai diundang Project Manager. Akun Project Manager pertama dibuat
   lewat seeding atau dengan menjadikan pemilik project.
+- Tombol **Sign in with Google** hanya muncul bila provider Google diaktifkan di Supabase
+  (Authentication → Providers → Google). Bila belum aktif, login memakai email dan kata sandi.
