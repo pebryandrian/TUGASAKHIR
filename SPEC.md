@@ -154,8 +154,9 @@ skenario Black Box (Tabel 3.5) ke kondisi nyata kode beserta bukti teknis.
   placeholder bawaan v0 dihapus; (e) npm menjadi satu-satunya package manager
   (`pnpm-lock.yaml`/`pnpm-workspace.yaml` dihapus); (f) README setup/verifikasi/deploy;
   (g) CI GitHub Actions untuk `tsc --noEmit` + `next build`; (h) dokumen audit keamanan dan
-  konsistensi laporan disinkronkan dengan status migrasi terkini. Verifikasi: `tsc --noEmit`
-  bersih, `next build` sukses.
+  konsistensi laporan disinkronkan dengan status migrasi terkini; (i) `npm audit fix` menutup
+  kerentanan moderate transitive `semver` (`npm audit --omit=dev` → 0 vulnerabilities).
+  Verifikasi: `tsc --noEmit` bersih, `next build` sukses.
 
 - **2026-12-07** – **Tombol kembali di header board mengarah ke daftar project asal, tanpa kedipan.**
   Sebelumnya tombol panah di sebelah nama scope selalu `router.push('/home')`, sehingga pengguna

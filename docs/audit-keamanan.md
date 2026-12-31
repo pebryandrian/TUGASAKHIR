@@ -18,7 +18,7 @@ Sisa pekerjaan bersifat non-keamanan (lihat §3–§4).
 | `.env.local` | Tidak pernah masuk riwayat git; hanya `.env.example` yang di-commit | `git log -- .env.local` kosong |
 | XSS | Tidak ada `dangerouslySetInnerHTML` | `git grep` |
 | Open redirect `/auth/confirm` | `next` divalidasi: hanya path relatif dengan origin yang sama | `app/auth/confirm/route.ts` (diperbaiki 31 Des 2026) |
-| Kerentanan dependensi | 1 moderate (transitif `sharp` → `semver`, bawaan `next`; `images.unoptimized` aktif) | `npm audit --omit=dev` (31 Des 2026) |
+| Kerentanan dependensi | 0 (sebelumnya 1 moderate transitive `sharp` → `semver`) | `npm audit --omit=dev` (31 Des 2026) |
 | Build & tipe | `tsc --noEmit` bersih, `next build` sukses; `ignoreBuildErrors` sudah dihapus sehingga error tipe menggagalkan build | dijalankan 31 Des 2026 |
 | Ubah/hapus project oleh Member | Ditolak database (0 baris terpengaruh) | uji dengan akun `dinda@invisual.test` |
 | Buat project & workspace oleh Member | Ditolak database | idem |
@@ -137,7 +137,7 @@ Teknis:
    validasi `next` di `/auth/confirm`, `aria-label` form login, aset v0 tak terpakai dihapus,
    npm menjadi satu-satunya package manager.
 3. Opsional/manual: bersihkan akun uji, aktifkan verifikasi email, siapkan backup, dan jalankan
-   `npm audit fix` bila ingin menutup 1 kerentanan moderate transitive (`semver` via `sharp`).
+   seluruh 16 skenario Black Box penuh sebelum sidang.
 4. Setelah BAB 5–6 laporan tersedia, audit ulang bagian tersebut.
 
 Status keamanan saat ini: **aman untuk dipakai bersama orang lain**. Member tidak dapat lagi
